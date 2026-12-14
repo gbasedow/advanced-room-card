@@ -2,7 +2,8 @@
 
 Eine Home-Assistant-Lovelace-Custom-Card im Raumkachel-Stil, die sich allein
 durch Angabe eines **Bereichs (Area)** automatisch mit den passenden
-Entitäten füllt: Licht, Temperatur, Fenster, Rollläden, Szenen und Pflanzen.
+Entitäten füllt: Licht, Temperatur, Luftfeuchtigkeit, Fenster, Rollläden,
+Szenen und Pflanzen.
 
 ```yaml
 type: custom:advanced-room-card
@@ -16,7 +17,8 @@ Die vollständige Spezifikation steht in [`SPEC.md`](SPEC.md).
 | Element | Quelle | Anzeige | Tipp |
 |---|---|---|---|
 | Licht | `light.*` | farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
-| Temperatur | `sensor` mit `device_class: temperature`, sonst `current_temperature` der `climate.*` | Mittelwert; Orange, sobald ein Thermostat heizt (`hvac_action: heating`) | Detail/Auswahl der Thermostate |
+| Temperatur | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert des Sensors; Orange, sobald ein Thermostat (`climate.*`) des Bereichs heizt (`hvac_action: heating`) | Detaildialog des Sensors |
+| Luftfeuchtigkeit | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent, neutral | Detaildialog des Sensors |
 | Fenster | `binary_sensor` mit `device_class: window` | Warnfarbe, sobald mindestens eines offen ist | Detail/Auswahl |
 | Rollladen | `cover.*` | Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
 | Szenen | `scene.*` | eigene Schaltflächen in einer zweiten Zeile | aktiviert die Szene (`scene.turn_on`) |
@@ -26,13 +28,22 @@ Die vollständige Spezifikation steht in [`SPEC.md`](SPEC.md).
 Detaildialog (more-info), bei mehreren eine Auswahlliste, aus der man die
 gewünschte Entität öffnet.
 
+Temperatur und Luftfeuchtigkeit erscheinen nur, wenn in Home Assistant unter
+**Einstellungen → Bereiche → (Bereich) → Bereich bearbeiten** ein
+Temperatur- bzw. Luftfeuchtigkeitssensor hinterlegt ist. Ein Tipp öffnet
+immer direkt dessen Detaildialog. Ältere Home-Assistant-Versionen ohne diese
+Felder zeigen beide Elemente nicht an.
+
 Elemente, für die es im Bereich keine Entität gibt, werden weggelassen. Die
-Reihenfolge ist fest: Licht, Temperatur, Fenster, Rollladen, (Szenen),
-Pflanzen.
+Reihenfolge ist fest: Licht, Temperatur, Luftfeuchtigkeit, Fenster,
+Rollladen, (Szenen), Pflanzen.
+
+In einer Sections-Ansicht belegt die Karte standardmäßig die volle Breite
+(12 Spalten). Über eigene `grid_options` lässt sie sich verkleinern.
 
 ## Konfiguration
 
-Die Karte hat einen visuellen Editor (Bereich, Label, Name, Tipp-Aktionen) –
+Die Karte hat einen visuellen Editor (Bereich, Label, Name, Icon, Tipp-Aktionen) –
 YAML ist nicht nötig.
 
 | Feld | Pflicht | Standard | Beschreibung |
@@ -40,6 +51,7 @@ YAML ist nicht nötig.
 | `area` | ja | – | Area-ID, deren Entitäten angezeigt werden |
 | `label` | nein | – | Label-ID; Entitäten mit diesem Label werden ausgeblendet (alle Gruppen) |
 | `name` | nein | Bereichsname | Überschreibt den Kartentitel |
+| `icon` | nein | Bereichs-Icon | Icon neben dem Titel; leer → Icon des Bereichs, ist auch das leer → kein Icon |
 | `light_tap_action` | nein | `toggle` | `toggle` oder `list` |
 | `cover_tap_action` | nein | `toggle` | `toggle` oder `list` |
 
@@ -50,6 +62,7 @@ type: custom:advanced-room-card
 area: schlafzimmer
 label: nicht_auf_raumkarte
 name: Schlafen
+icon: mdi:bed
 light_tap_action: toggle
 cover_tap_action: list
 ```
@@ -88,7 +101,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.0.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.1.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -118,13 +131,17 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   Entität keinen eigenen Bereich hat – der Bereich ihres Geräts.
   Deaktivierte und versteckte Entitäten werden ignoriert.
 - **Entitäten mit Kategorie** (`entity_category: config` / `diagnostic`)
-  werden ignoriert, wie bei der eingebauten Bereichskarte. Sonst flösse z. B.
-  die Chiptemperatur einer Zwischensteckdose in die Raumtemperatur ein.
-- **Temperatur:** Nicht numerische Werte (`unavailable`, `unknown`) zählen
-  nicht. Liefert kein Temperatursensor einen gültigen Wert, wird auf die
-  Thermostate zurückgegriffen. Ohne gültigen Wert wird „–“ angezeigt.
-  Gibt es Temperatursensoren, aber **keine Thermostate**, öffnet ein Tipp
-  Detail/Auswahl der Sensoren.
+  werden ignoriert, wie bei der eingebauten Bereichskarte (z. B.
+  Konfigurationsschalter einer Lampe oder Diagnose-Sensoren).
+- **Temperatur und Luftfeuchtigkeit** stammen ausschließlich aus den
+  Bereichseinstellungen; es wird nicht mehr nach Sensoren im Bereich gesucht
+  und nicht auf Thermostate zurückgegriffen. Beide ignorieren den
+  Label-Filter und müssen nicht selbst dem Bereich zugeordnet sein. Ist der
+  Sensor nicht verfügbar oder nicht numerisch, zeigt das Element „–“.
+  Temperatur wird mit einer Nachkommastelle und der Einheit des Sensors
+  angezeigt, Luftfeuchtigkeit gerundet in Prozent. Die Heiz-Hervorhebung
+  erscheint nur, wenn auch ein Temperatursensor hinterlegt ist (ohne ihn gibt
+  es kein Temperatur-Element).
 - **Licht-Toggle:** Ist mindestens ein Licht an, schaltet ein Tipp alle
   Lichter aus (`light.turn_off`), sonst alle an (`light.turn_on`) – also
   gemeinsam statt jedes Licht einzeln umzuschalten. Nicht verfügbare Lichter

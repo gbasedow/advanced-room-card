@@ -4,6 +4,7 @@ const STRINGS = {
   en: {
     light: "Light",
     temperature: "Temperature",
+    humidity: "Humidity",
     window: "Windows",
     cover: "Covers",
     scenes: "Scenes",
@@ -25,6 +26,7 @@ const STRINGS = {
     "editor.area": "Area",
     "editor.label": "Hide entities with label",
     "editor.name": "Name (optional, defaults to the area name)",
+    "editor.icon": "Icon (optional, defaults to the area icon)",
     "editor.light_tap_action": "Light tap action",
     "editor.cover_tap_action": "Cover tap action",
     "editor.toggle": "Toggle all",
@@ -33,6 +35,7 @@ const STRINGS = {
   de: {
     light: "Licht",
     temperature: "Temperatur",
+    humidity: "Luftfeuchtigkeit",
     window: "Fenster",
     cover: "Rollläden",
     scenes: "Szenen",
@@ -53,6 +56,7 @@ const STRINGS = {
     "editor.area": "Bereich",
     "editor.label": "Entitäten mit diesem Label ausblenden",
     "editor.name": "Name (optional, sonst Bereichsname)",
+    "editor.icon": "Icon (optional, sonst Bereichs-Icon)",
     "editor.light_tap_action": "Tipp-Aktion Licht",
     "editor.cover_tap_action": "Tipp-Aktion Rollladen",
     "editor.toggle": "Alle umschalten",
