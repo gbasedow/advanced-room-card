@@ -10,6 +10,9 @@ export interface HassEntityAttributes {
   unit_of_measurement?: string;
   current_temperature?: number | string | null;
   hvac_action?: string;
+  temperature?: number | string | null;
+  target_temp_low?: number | string | null;
+  target_temp_high?: number | string | null;
   supported_features?: number;
   icon?: string;
   [key: string]: unknown;
@@ -80,14 +83,62 @@ export interface HomeAssistant {
 
 export type TapMode = "toggle" | "list";
 
+/** Element groups that can be shown/hidden and overridden manually. */
+export type GroupKey =
+  | "light"
+  | "temperature"
+  | "humidity"
+  | "climate"
+  | "window"
+  | "cover"
+  | "scene"
+  | "plant";
+
+/**
+ * Colour value from the `ui_color` selector (theme colour name such as
+ * "red" or "primary") or any CSS colour (e.g. "#ff8800"). An RGB array from
+ * a `color_rgb` selector is accepted as well.
+ */
+export type ColorValue = string | [number, number, number];
+
 export interface AdvancedRoomCardConfig {
   type: string;
   area: string;
   label?: string;
   name?: string;
   icon?: string;
+  icon_color?: ColorValue;
+  background_color?: ColorValue;
   light_tap_action?: TapMode;
   cover_tap_action?: TapMode;
+
+  show_light?: boolean;
+  show_temperature?: boolean;
+  show_humidity?: boolean;
+  show_climate?: boolean;
+  show_window?: boolean;
+  show_cover?: boolean;
+  show_scenes?: boolean;
+  show_plants?: boolean;
+
+  light_entities?: string[];
+  climate_entities?: string[];
+  temperature_entities?: string[];
+  humidity_entities?: string[];
+  window_entities?: string[];
+  cover_entities?: string[];
+  scene_entities?: string[];
+  plant_entities?: string[];
+
+  light_color?: ColorValue;
+  climate_color?: ColorValue;
+  window_color?: ColorValue;
+  cover_color?: ColorValue;
+  plant_color?: ColorValue;
+
+  extra_button_entities?: string[];
+  extra_button_name?: string;
+  extra_button_icon?: string;
 }
 
 export interface LovelaceCardEditor extends HTMLElement {
