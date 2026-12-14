@@ -10,12 +10,14 @@ Eine Home-Assistant-Lovelace-Custom-Card, die sich allein durch Angabe eines
 | `area` | ja | Area-ID, deren Entitäten die Karte darstellt |
 | `label` | nein | Label-ID; alle Entitäten des Bereichs mit diesem Label werden auf der Karte ausgeblendet |
 | `name` | nein | Überschreibt den Kartentitel; bleibt das Feld leer, wird der Home-Assistant-Bereichsname verwendet |
+| `icon` | nein | Überschreibt das Icon neben dem Kartentitel; bleibt das Feld leer, wird das in Home Assistant für den Bereich hinterlegte Icon (`area.icon`) verwendet. Ist auch dieses leer, wird kein Icon angezeigt |
 | `light_tap_action` | nein | `toggle` (Standard) oder `list` – siehe Abschnitt Licht |
 | `cover_tap_action` | nein | `toggle` (Standard) oder `list` – siehe Abschnitt Rollladen |
 
 Die Karte besitzt einen **visuellen Editor** in Home Assistant mit Auswahlfeldern
-für Bereich (Area-Picker), Label (Label-Picker), Name (Textfeld) und den beiden
-Tap-Action-Optionen (Auswahl toggle/list). Kein manuelles YAML notwendig.
+für Bereich (Area-Picker), Label (Label-Picker), Name (Textfeld), Icon
+(Icon-Picker) und den beiden Tap-Action-Optionen (Auswahl toggle/list). Kein
+manuelles YAML notwendig.
 
 ## Allgemeine Prinzipien
 
@@ -28,24 +30,36 @@ Tap-Action-Optionen (Auswahl toggle/list). Kein manuelles YAML notwendig.
   keine Pflanzen), wird deren Symbol/Bereich auf der Karte einfach weggelassen
   – kein Platzhalter.
 - **Reihenfolge:** Feste Standardreihenfolge der Elemente: Licht, Temperatur,
-  Fenster, Rollladen, Szenen, Pflanzen. Nicht konfigurierbar (v1).
-- **Darstellung:** Raumkachel-Stil. Bereichsname (bzw. `name`) als Überschrift
-  oben. Darunter eine Zeile mit den Status-Symbolen, darunter – falls
-  vorhanden – eine Zeile mit den Szenen-Buttons.
+  Luftfeuchtigkeit, Fenster, Rollladen, Szenen, Pflanzen. Nicht konfigurierbar
+  (v1).
+- **Darstellung:** Raumkachel-Stil. Icon (siehe `icon`-Konfiguration) und
+  Bereichsname (bzw. `name`) als Überschrift oben, nebeneinander. Darunter
+  eine Zeile mit den Status-Symbolen, darunter – falls vorhanden – eine Zeile
+  mit den Szenen-Buttons.
 - **Theme:** Farben und Typografie leiten sich aus den Home-Assistant-Theme-
   Variablen ab (keine hartkodierten Farben, die das Theme ignorieren).
 - **Responsive:** Die Karte passt sich automatisch an die verfügbare Breite an
   (volle Breite auf dem Handy, Symbole brechen bei Bedarf um). Kein festes
   Höhen-Layout.
+- **Standardbreite:** In einer `sections`-Ansicht belegt die Karte ohne
+  explizite `grid_options` standardmäßig die volle Sektionsbreite (12
+  Spalten), nicht nur die Hälfte. Der Nutzer kann das weiterhin über eigene
+  `grid_options` auf der Karteninstanz verkleinern.
 
 ## Elemente im Detail
 
-Allgemeines Tap-Prinzip, das für Fenster, Temperatur und Pflanzen **immer**
-gilt, und für Licht/Rollladen gilt, wenn deren `*_tap_action` auf `list` steht:
+Allgemeines Tap-Prinzip, das für Fenster und Pflanzen **immer** gilt, und für
+Licht/Rollladen gilt, wenn deren `*_tap_action` auf `list` steht:
 - Genau **eine** Entität in der Gruppe → Tipp öffnet direkt deren
   Detaildialog (more-info).
 - **Mehrere** Entitäten → Tipp öffnet eine Auswahlliste der Entitäten; Tippen
   auf einen Listeneintrag öffnet dessen Detaildialog.
+
+Temperatur und Luftfeuchtigkeit sind davon ausgenommen: Sie beziehen sich
+nicht auf eine Gruppe automatisch gefundener Entitäten, sondern immer auf
+genau eine, in der Home-Assistant-Bereichskonfiguration hinterlegte Sensor-
+Entität (siehe die beiden Abschnitte unten) – Tipp öffnet daher immer direkt
+deren Detaildialog, nie eine Auswahlliste.
 
 ### Licht (`light.*`)
 - Ein Symbol, Gesamtstatus: farbig/aktiv, sobald mindestens eine Lampe des
@@ -58,16 +72,34 @@ gilt, und für Licht/Rollladen gilt, wenn deren `*_tap_action` auf `list` steht:
   Detail/Auswahl, kein Schalten per Tipp).
 
 ### Temperatur
-- Anzeige: Mittelwert der Raumtemperatursensoren (`sensor` mit
-  `device_class: temperature`) im Bereich, falls vorhanden.
-- Gibt es **keinen** Raumtemperatursensor, wird stattdessen die
-  `current_temperature` der Thermostate (`climate.*`) des Bereichs genutzt
-  (bei mehreren ebenfalls Mittelwert).
-- Farbe neutral; leichter Warnton/Orange, sobald mindestens ein Thermostat im
-  Bereich aktiv heizt (`hvac_action: heating`).
-- Tipp folgt dem allgemeinen Tap-Prinzip, bezogen auf die **Thermostate**
-  (`climate.*`) des Bereichs (nicht die Sensoren): eine Entität → direkt
-  Detaildialog; mehrere → Auswahlliste.
+- Quelle: die Entität, die in der Home-Assistant-**Bereichskonfiguration**
+  selbst als Temperatursensor hinterlegt ist (`area.temperature_entity_id`,
+  das Feld "Temperatursensor" in den Bereichseinstellungen) – nicht mehr
+  automatisch anhand von `device_class` im Bereich gesucht.
+- Ist dort **kein** Temperatursensor hinterlegt, wird das Element komplett
+  weggelassen (keine Anzeige, kein Platzhalter, kein Rückgriff auf
+  Thermostate oder andere Sensoren).
+- Ist einer hinterlegt, zeigt die Karte dessen aktuellen Wert; ist die
+  Entität gerade nicht verfügbar, wird ein neutraler Platzhalterwert
+  angezeigt (Element bleibt aber sichtbar).
+- Farbe neutral; leichter Warnton/Orange, sobald mindestens ein Thermostat
+  (`climate.*`) des Bereichs aktiv heizt (`hvac_action: heating`) – diese
+  Hervorhebung bleibt unabhängig von der Temperaturquelle bestehen, sofern
+  der Bereich Thermostate hat.
+- Tipp öffnet immer direkt den Detaildialog des konfigurierten
+  Temperatursensors (siehe Hinweis zum Tap-Prinzip oben).
+
+### Luftfeuchtigkeit
+- Quelle: die Entität, die in der Home-Assistant-**Bereichskonfiguration**
+  als Luftfeuchtigkeitssensor hinterlegt ist (`area.humidity_entity_id`, das
+  Feld "Luftfeuchtigkeitssensor" in den Bereichseinstellungen).
+- Ist dort **kein** Sensor hinterlegt, wird das Element komplett
+  weggelassen.
+- Ist einer hinterlegt, zeigt die Karte dessen aktuellen Wert in Prozent;
+  bei nicht verfügbarer Entität ein neutraler Platzhalterwert.
+- Farbe neutral (kein Zustands-/Warnfarben-Konzept in v1).
+- Tipp öffnet immer direkt den Detaildialog des konfigurierten
+  Luftfeuchtigkeitssensors.
 
 ### Fenster (`binary_sensor` mit `device_class: window`)
 - Nur **Gesamtstatus**, kein Öffnungsgrad: „alle geschlossen“ oder „mindestens
@@ -109,6 +141,13 @@ gilt, und für Licht/Rollladen gilt, wenn deren `*_tap_action` auf `list` steht:
   (falls `entity.area_id` leer ist) `hass.devices[entity.device_id]?.area_id
   === area`.
 - Deaktivierte oder versteckte Entitäten werden nicht berücksichtigt.
+- Temperatur und Luftfeuchtigkeit lesen `hass.areas[area].temperature_entity_id`
+  bzw. `hass.areas[area].humidity_entity_id` (Felder der Home-Assistant-
+  Bereichsregistrierung); diese beiden Elemente ignorieren den Label-Filter,
+  da sie nicht aus der automatischen Entitäts-Gruppierung stammen, sondern
+  direkt vom Nutzer im Bereich festgelegt werden.
+- Icon-Fallback-Kette für die Kartenüberschrift: `config.icon` → `area.icon`
+  → kein Icon.
 - Installation/Vertrieb: als Dashboard-Ressource (manuell) sowie über HACS /
   den Home-Assistant-Marketplace (daher `hacs.json` im Repo-Root vorsehen).
 - Ziel-Dateiname der gebauten Ressource: `dist/advanced-room-card.js`
