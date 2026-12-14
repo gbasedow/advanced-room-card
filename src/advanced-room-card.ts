@@ -1,18 +1,22 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { cardStyles } from "./styles";
+import { computeCssColor } from "./colors";
 import {
   COVER_SUPPORT_CLOSE,
   COVER_SUPPORT_OPEN,
+  OVERRIDE_KEYS,
+  anyClimateHeating,
   anyCoverOpen,
   anyLightOn,
   anyPlantProblem,
-  anyClimateHeating,
   anyWindowOpen,
+  climateTarget,
   computeAreaEntityIds,
   entityName,
-  groupRoomEntities,
   isAvailable,
-  readAreaSensor,
+  manualList,
+  resolveRoom,
+  summarizeSensors,
   type RoomEntities,
 } from "./data";
 import { Gesture } from "./gesture";
@@ -26,16 +30,38 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
+const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
 
-type ElementKey = "light" | "temperature" | "humidity" | "window" | "cover" | "plant";
+type ElementKey =
+  | "light"
+  | "temperature"
+  | "humidity"
+  | "climate"
+  | "window"
+  | "cover"
+  | "plant"
+  | "extra";
+
+const SHOW_KEYS = [
+  "show_light",
+  "show_temperature",
+  "show_humidity",
+  "show_climate",
+  "show_window",
+  "show_cover",
+  "show_scenes",
+  "show_plants",
+] as const;
+
+const LIST_KEYS = [...Object.values(OVERRIDE_KEYS), "extra_button_entities"] as const;
 
 interface StatusItem {
   key: ElementKey;
   icon: string;
-  /** CSS colour expression used when the item is highlighted. */
+  /** CSS colour expression used for "tint" / "active". */
   color?: string;
   /** "active": coloured icon + tinted background, "tint": coloured icon only. */
   emphasis: "none" | "tint" | "active";
@@ -57,9 +83,10 @@ const fireEvent = (node: HTMLElement, type: string, detail?: unknown): void => {
 };
 
 /*
- * Colours: everything is derived from Home Assistant theme variables. Every
- * colour can additionally be overridden with an `--advanced-room-card-*`
- * variable in a theme or via card-mod.
+ * Default colours: everything is derived from Home Assistant theme
+ * variables. Every colour can additionally be overridden with an
+ * `--advanced-room-card-*` variable in a theme, or per card with the
+ * `*_color` options.
  */
 const COLORS = {
   light: "var(--advanced-room-card-light-color, var(--state-light-active-color, var(--amber-color, #ffc107)))",
@@ -69,6 +96,7 @@ const COLORS = {
   coverOpen: "var(--advanced-room-card-cover-open-color, var(--info-color, #039be5))",
   plantProblem: "var(--advanced-room-card-plant-problem-color, var(--error-color, #db4437))",
   plantOk: "var(--advanced-room-card-plant-ok-color, var(--success-color, #43a047))",
+  headerIcon: "var(--advanced-room-card-icon-color, var(--primary-color))",
 };
 
 export class AdvancedRoomCard extends LitElement {
@@ -93,8 +121,16 @@ export class AdvancedRoomCard extends LitElement {
   private _roomMemo?: {
     ids: string[];
     states: HomeAssistant["states"];
+    areas: HomeAssistant["areas"];
+    config: AdvancedRoomCardConfig;
     language: string;
     room: RoomEntities;
+  };
+  private _trackedMemo?: {
+    ids: string[];
+    areas: HomeAssistant["areas"];
+    config: AdvancedRoomCardConfig;
+    tracked: string[];
   };
 
   static styles = cardStyles;
@@ -123,24 +159,30 @@ export class AdvancedRoomCard extends LitElement {
     if (config.area !== undefined && typeof config.area !== "string") {
       throw new Error("area must be an area ID (string)");
     }
+    for (const key of SHOW_KEYS) {
+      if (config[key] !== undefined && typeof config[key] !== "boolean") {
+        throw new Error(`${key} must be true or false`);
+      }
+    }
+    for (const key of LIST_KEYS) {
+      const value = config[key];
+      if (value !== undefined && value !== null && !Array.isArray(value)) {
+        throw new Error(`${key} must be a list of entity IDs`);
+      }
+    }
     this._config = { ...config };
     this._idsMemo = undefined;
     this._roomMemo = undefined;
+    this._trackedMemo = undefined;
     this._dialog = undefined;
   }
 
   public getCardSize(): number {
     if (!this.hass || !this._config?.area) return 3;
     const room = this._room();
-    const areaId = this._config.area;
-    const hasStatus =
-      room.lights.length ||
-      readAreaSensor(this.hass, areaId, "temperature_entity_id") ||
-      readAreaSensor(this.hass, areaId, "humidity_entity_id") ||
-      room.windows.length ||
-      room.covers.length ||
-      room.plants.length;
-    return 1 + (hasStatus ? 1 : 0) + (room.scenes.length ? 1 : 0);
+    const hasStatus = this._statusItems(room).length > 0;
+    const hasScenes = this._shown("show_scenes") && room.scenes.length > 0;
+    return 1 + (hasStatus ? 1 : 0) + (hasScenes ? 1 : 0);
   }
 
   /**
@@ -176,23 +218,19 @@ export class AdvancedRoomCard extends LitElement {
       return true;
     }
     if (!this._config.area) return false;
-    const changedState = (id: string | null | undefined) =>
-      !!id && oldHass.states[id] !== hass.states[id];
-    // The area sensors may live outside the area / be labelled, so they are
-    // checked separately from the area entities.
-    const area = hass.areas?.[this._config.area];
-    if (changedState(area?.temperature_entity_id) || changedState(area?.humidity_entity_id)) {
-      return true;
-    }
-    return this._areaEntityIds().some(changedState);
+    return this._trackedIds().some((id) => oldHass.states[id] !== hass.states[id]);
   }
 
   // ------------------------------------------------------------------ data
 
+  private _shown(key: (typeof SHOW_KEYS)[number]): boolean {
+    return this._config?.[key] !== false;
+  }
+
   /**
-   * Entity IDs of the area (after label / hidden / disabled filtering).
-   * Recomputed only when the registries, area or label change – this runs on
-   * every hass update inside shouldUpdate, so it has to be cheap.
+   * Automatically found entity IDs of the area (after label / hidden /
+   * disabled filtering). Recomputed only when the registries, area or label
+   * change – this runs on every hass update inside shouldUpdate.
    */
   private _areaEntityIds(): string[] {
     const hass = this.hass!;
@@ -210,24 +248,51 @@ export class AdvancedRoomCard extends LitElement {
     }
     const ids = computeAreaEntityIds(hass, area, label);
     this._idsMemo = { entities: hass.entities, devices: hass.devices, area, label, ids };
-    this._roomMemo = undefined;
     return ids;
   }
 
   /**
-   * Grouped entities. Grouping depends on the states as well (device_class is
-   * a state attribute), so it is redone when the states object changes.
+   * Every entity whose state can change what the card shows: automatic
+   * area entities, manual lists (also entities without a state yet, so
+   * their appearance triggers a render), area sensors and the extra button.
    */
+  private _trackedIds(): string[] {
+    const hass = this.hass!;
+    const config = this._config!;
+    const ids = this._areaEntityIds();
+    const memo = this._trackedMemo;
+    if (memo && memo.ids === ids && memo.areas === hass.areas && memo.config === config) {
+      return memo.tracked;
+    }
+    const tracked = new Set(ids);
+    for (const key of LIST_KEYS) manualList(config[key]).forEach((id) => tracked.add(id));
+    const area = hass.areas?.[config.area];
+    if (area?.temperature_entity_id) tracked.add(area.temperature_entity_id);
+    if (area?.humidity_entity_id) tracked.add(area.humidity_entity_id);
+    const list = [...tracked];
+    this._trackedMemo = { ids, areas: hass.areas, config, tracked: list };
+    return list;
+  }
+
+  /** Entities per element (automatic detection + manual overrides). */
   private _room(): RoomEntities {
     const hass = this.hass!;
+    const config = this._config!;
     const ids = this._areaEntityIds();
     const language = languageOf(hass);
     const memo = this._roomMemo;
-    if (memo && memo.ids === ids && memo.states === hass.states && memo.language === language) {
+    if (
+      memo &&
+      memo.ids === ids &&
+      memo.states === hass.states &&
+      memo.areas === hass.areas &&
+      memo.config === config &&
+      memo.language === language
+    ) {
       return memo.room;
     }
-    const room = groupRoomEntities(hass, ids);
-    this._roomMemo = { ids, states: hass.states, language, room };
+    const room = resolveRoom(hass, config, ids);
+    this._roomMemo = { ids, states: hass.states, areas: hass.areas, config, language, room };
     return room;
   }
 
@@ -237,6 +302,11 @@ export class AdvancedRoomCard extends LitElement {
     fireEvent(this, "hass-more-info", { entityId });
   }
 
+  private _openList(entityIds: string[], title: string): void {
+    if (!entityIds.length) return;
+    this._dialog = { title, entityIds };
+  }
+
   /** General tap principle: one entity → more-info, several → selection list. */
   private _detailOrList(entityIds: string[], titleKey: StringKey): void {
     if (!entityIds.length) return;
@@ -244,25 +314,32 @@ export class AdvancedRoomCard extends LitElement {
       this._moreInfo(entityIds[0]);
       return;
     }
-    this._dialog = { title: localize(this.hass, titleKey), entityIds };
+    this._openList(entityIds, localize(this.hass, titleKey));
   }
 
   private _haptic(): void {
     fireEvent(this, "haptic", "light");
   }
 
+  /**
+   * Switches all lights of the group together: any on → all off, else all
+   * on. Manually added non-light entities (e.g. a switch) are switched via
+   * the generic homeassistant.turn_on / turn_off service.
+   */
   private _toggleLights(room: RoomEntities): void {
     const hass = this.hass!;
     const available = room.lights.filter((id) => isAvailable(hass.states[id]));
     if (!available.length) return;
     const service = anyLightOn(hass, available) ? "turn_off" : "turn_on";
+    const domain = available.every((id) => id.startsWith("light.")) ? "light" : "homeassistant";
     this._haptic();
-    void hass.callService("light", service, {}, { entity_id: available });
+    void hass.callService(domain, service, {}, { entity_id: available });
   }
 
   private _toggleCovers(room: RoomEntities): void {
     const hass = this.hass!;
     const available = room.covers
+      .filter((id) => id.startsWith("cover."))
       .map((id) => hass.states[id])
       .filter((s): s is HassEntity => isAvailable(s));
     if (!available.length) return;
@@ -292,7 +369,9 @@ export class AdvancedRoomCard extends LitElement {
     button.classList.add("pressed");
     window.setTimeout(() => button.classList.remove("pressed"), 400);
     this._haptic();
-    void this.hass!.callService("scene", "turn_on", {}, { entity_id: entityId });
+    // Manually added scripts etc. are started via homeassistant.turn_on.
+    const domain = entityId.startsWith("scene.") ? "scene" : "homeassistant";
+    void this.hass!.callService(domain, "turn_on", {}, { entity_id: entityId });
   }
 
   // ---------------------------------------------------------------- render
@@ -308,20 +387,47 @@ export class AdvancedRoomCard extends LitElement {
     }
   }
 
+  private _color(key: "light_color" | "climate_color" | "window_color" | "cover_color" | "plant_color") {
+    return computeCssColor(this._config?.[key]);
+  }
+
+  /** Tap for temperature / humidity: one entity → details, several → list. */
+  private _sensorItem(
+    key: "temperature" | "humidity",
+    value: string,
+    extra: Partial<StatusItem>,
+  ): StatusItem {
+    const tap = () => this._detailOrList(this._room()[key], key);
+    return {
+      key,
+      icon: key === "temperature" ? "mdi:thermometer" : "mdi:water-percent",
+      emphasis: "none",
+      label: localize(this.hass, key),
+      stateText: value,
+      value,
+      holdEnabled: false,
+      onTap: tap,
+      onHold: tap,
+      ...extra,
+    };
+  }
+
   private _statusItems(room: RoomEntities): StatusItem[] {
     const hass = this.hass!;
     const config = this._config!;
     const items: StatusItem[] = [];
     const t = (key: StringKey) => localize(hass, key);
+    const tempUnit = hass.config?.unit_system?.temperature ?? "°C";
 
     // 1. Light
-    if (room.lights.length) {
+    if (this._shown("show_light") && room.lights.length) {
       const on = anyLightOn(hass, room.lights);
       const toggle = (config.light_tap_action ?? "toggle") === "toggle";
       items.push({
         key: "light",
         icon: on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline",
-        color: COLORS.light,
+        // light_color replaces the "on" colour; "off" stays neutral (SPEC.md).
+        color: this._color("light_color") ?? COLORS.light,
         emphasis: on ? "active" : "none",
         label: t("light"),
         stateText: t(on ? "lights_on" : "lights_off"),
@@ -332,54 +438,68 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 2. Temperature – sensor configured in the HA area settings only.
-    const temperature = readAreaSensor(hass, config.area, "temperature_entity_id");
-    if (temperature) {
+    // 2. Temperature – area sensor or temperature_entities (mean).
+    if (this._shown("show_temperature") && room.temperature.length) {
+      const summary = summarizeSensors(hass, room.temperature);
       const heating = anyClimateHeating(hass, room.climates);
-      const unit = temperature.unit ?? hass.config?.unit_system?.temperature ?? "°C";
       const value =
-        temperature.value !== undefined ? `${this._formatNumber(temperature.value, 1)} ${unit}` : "–";
-      const open = () => this._moreInfo(temperature.entityId);
+        summary.value !== undefined
+          ? `${this._formatNumber(summary.value, 1)} ${summary.unit ?? tempUnit}`
+          : "–";
+      items.push(
+        this._sensorItem("temperature", value, {
+          icon: heating ? "mdi:radiator" : "mdi:thermometer",
+          color: COLORS.heating,
+          emphasis: heating ? "active" : "none",
+          stateText: heating ? `${value} · ${t("heating")}` : value,
+        }),
+      );
+    }
+
+    // 3. Humidity – area sensor or humidity_entities (mean), neutral.
+    if (this._shown("show_humidity") && room.humidity.length) {
+      const summary = summarizeSensors(hass, room.humidity);
+      const value = summary.value !== undefined ? `${this._formatNumber(summary.value, 0)} %` : "–";
+      items.push(this._sensorItem("humidity", value, {}));
+    }
+
+    // 4. Thermostats – target temperature, orange while heating.
+    if (this._shown("show_climate") && room.climates.length) {
+      const heating = anyClimateHeating(hass, room.climates);
+      const target = climateTarget(hass, room.climates);
+      let value: string | undefined;
+      if (target?.value !== undefined) {
+        value = `${this._formatNumber(target.value, 1)} ${tempUnit}`;
+      } else if (target?.low !== undefined && target.high !== undefined) {
+        value = `${this._formatNumber(target.low, 1)}–${this._formatNumber(target.high, 1)} ${tempUnit}`;
+      }
+      const custom = this._color("climate_color");
+      const stateText = [value, t(heating ? "heating" : "not_heating")].filter(Boolean).join(" · ");
       items.push({
-        key: "temperature",
-        icon: heating ? "mdi:radiator" : "mdi:thermometer",
-        color: COLORS.heating,
-        emphasis: heating ? "active" : "none",
-        label: t("temperature"),
-        stateText: heating ? `${value} · ${t("heating")}` : value,
+        key: "climate",
+        icon: "mdi:thermostat",
+        // climate_color is a fixed colour and replaces the heating highlight.
+        color: custom ?? COLORS.heating,
+        emphasis: heating ? "active" : custom ? "tint" : "none",
+        label: t("climate"),
+        stateText,
         value,
         holdEnabled: false,
-        onTap: open,
-        onHold: open,
+        onTap: () => this._detailOrList(this._room().climates, "climate"),
+        onHold: () => this._detailOrList(this._room().climates, "climate"),
       });
     }
 
-    // 3. Humidity – sensor configured in the HA area settings only, neutral.
-    const humidity = readAreaSensor(hass, config.area, "humidity_entity_id");
-    if (humidity) {
-      const value = humidity.value !== undefined ? `${this._formatNumber(humidity.value, 0)} %` : "–";
-      const open = () => this._moreInfo(humidity.entityId);
-      items.push({
-        key: "humidity",
-        icon: "mdi:water-percent",
-        emphasis: "none",
-        label: t("humidity"),
-        stateText: value,
-        value,
-        holdEnabled: false,
-        onTap: open,
-        onHold: open,
-      });
-    }
-
-    // 4. Windows
-    if (room.windows.length) {
+    // 5. Windows
+    if (this._shown("show_window") && room.windows.length) {
       const open = anyWindowOpen(hass, room.windows);
+      const custom = this._color("window_color");
       items.push({
         key: "window",
         icon: open ? "mdi:window-open-variant" : "mdi:window-closed-variant",
-        color: COLORS.windowOpen,
-        emphasis: open ? "active" : "none",
+        // window_color replaces both state colours with one fixed colour.
+        color: custom ?? COLORS.windowOpen,
+        emphasis: open ? "active" : custom ? "tint" : "none",
         label: t("window"),
         stateText: t(open ? "windows_open" : "windows_closed"),
         holdEnabled: false,
@@ -388,14 +508,15 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 5. Covers
-    if (room.covers.length) {
+    // 6. Covers
+    if (this._shown("show_cover") && room.covers.length) {
       const open = anyCoverOpen(hass, room.covers);
       const toggle = (config.cover_tap_action ?? "toggle") === "toggle";
       items.push({
         key: "cover",
         icon: open ? "mdi:window-shutter-open" : "mdi:window-shutter",
-        color: COLORS.coverOpen,
+        // cover_color replaces the "open" blue; closed stays neutral like the light.
+        color: this._color("cover_color") ?? COLORS.coverOpen,
         emphasis: open ? "active" : "none",
         label: t("cover"),
         stateText: t(open ? "covers_open" : "covers_closed"),
@@ -406,19 +527,37 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 7. Plants (6. scenes are rendered in their own row)
-    if (room.plants.length) {
+    // 7. Scenes are rendered in their own row. 8. Plants
+    if (this._shown("show_plants") && room.plants.length) {
       const problem = anyPlantProblem(hass, room.plants);
+      const custom = this._color("plant_color");
       items.push({
         key: "plant",
         icon: problem ? "mdi:flower-outline" : "mdi:flower",
-        color: problem ? COLORS.plantProblem : COLORS.plantOk,
+        // plant_color replaces green and the warning colour.
+        color: custom ?? (problem ? COLORS.plantProblem : COLORS.plantOk),
         emphasis: problem ? "active" : "tint",
         label: t("plant"),
         stateText: t(problem ? "plants_problem" : "plants_ok"),
         holdEnabled: false,
         onTap: () => this._detailOrList(this._room().plants, "plant"),
         onHold: () => this._detailOrList(this._room().plants, "plant"),
+      });
+    }
+
+    // 9. "More entities" button – always a selection list.
+    if (room.extra.length) {
+      const name = config.extra_button_name?.trim() || t("extra_default");
+      const open = () => this._openList(this._room().extra, name);
+      items.push({
+        key: "extra",
+        icon: config.extra_button_icon?.trim() || DEFAULT_EXTRA_ICON,
+        emphasis: "none",
+        label: name,
+        stateText: `${room.extra.length}`,
+        holdEnabled: false,
+        onTap: open,
+        onHold: open,
       });
     }
 
@@ -470,7 +609,9 @@ export class AdvancedRoomCard extends LitElement {
         ${scenes.map((id) => {
           const stateObj = hass.states[id];
           const name = entityName(hass, id);
-          const icon = (stateObj?.attributes.icon as string | undefined) || "mdi:palette";
+          const icon =
+            (stateObj?.attributes.icon as string | undefined) ||
+            (id.startsWith("scene.") ? "mdi:palette" : "mdi:play-circle-outline");
           return html`
             <button
               class="scene"
@@ -562,34 +703,42 @@ export class AdvancedRoomCard extends LitElement {
   protected render(): TemplateResult | typeof nothing {
     if (!this._config || !this.hass) return nothing;
     const hass = this.hass;
+    const config = this._config;
+    const background = computeCssColor(config.background_color);
+    const cardStyle = background ? `--ha-card-background: ${background}; background: ${background};` : "";
 
-    if (!this._config.area) {
-      return html`<ha-card><div class="warning">${localize(hass, "no_area")}</div></ha-card>`;
+    if (!config.area) {
+      return html`<ha-card style=${cardStyle}><div class="warning">${localize(hass, "no_area")}</div></ha-card>`;
     }
 
-    const area = hass.areas?.[this._config.area];
+    const area = hass.areas?.[config.area];
     if (!area) {
-      return html`<ha-card>
-        <div class="warning">${localize(hass, "area_missing")}: ${this._config.area}</div>
+      return html`<ha-card style=${cardStyle}>
+        <div class="warning">${localize(hass, "area_missing")}: ${config.area}</div>
       </ha-card>`;
     }
 
     const room = this._room();
     const items = this._statusItems(room);
-    const title = this._config.name?.trim() || area.name;
+    const title = config.name?.trim() || area.name;
     // Icon fallback chain: config.icon → area.icon → no icon.
-    const icon = this._config.icon?.trim() || area.icon || undefined;
+    const icon = config.icon?.trim() || area.icon || undefined;
+    const iconColor = computeCssColor(config.icon_color) ?? COLORS.headerIcon;
 
     return html`
-      <ha-card>
+      <ha-card style=${cardStyle}>
         <div class="header">
-          ${icon ? html`<ha-icon class="area-icon" .icon=${icon}></ha-icon>` : nothing}
+          ${icon
+            ? html`<div class="header-icon" style=${`--arc-icon-color: ${iconColor}`}>
+                <ha-icon .icon=${icon}></ha-icon>
+              </div>`
+            : nothing}
           <span class="name">${title}</span>
         </div>
         ${items.length
           ? html`<div class="status">${items.map((item) => this._renderStatusItem(item))}</div>`
           : nothing}
-        ${this._renderScenes(room.scenes)}
+        ${this._shown("show_scenes") ? this._renderScenes(room.scenes) : nothing}
       </ha-card>
       ${this._renderDialog()}
     `;
@@ -606,7 +755,7 @@ if (!window.customCards.some((c) => c.type === CARD_TYPE)) {
     type: CARD_TYPE,
     name: "Advanced Room Card",
     description:
-      "Room tile that fills itself from an area: light, temperature, windows, covers, scenes and plants.",
+      "Room tile that fills itself from an area: light, temperature, humidity, thermostats, windows, covers, scenes and plants.",
     preview: true,
     documentationURL: "https://github.com/gbasedow/advanced-room-card",
   });

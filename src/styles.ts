@@ -24,7 +24,7 @@ export const cardStyles = css`
   .header {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     min-width: 0;
     color: var(--ha-card-header-color, var(--primary-text-color));
     font-family: var(--ha-card-header-font-family, inherit);
@@ -39,10 +39,21 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  .area-icon {
+  /* Large header icon on a round, lightly tinted surface (area-card style). */
+  .header-icon {
     flex: none;
-    color: var(--secondary-text-color);
-    --mdc-icon-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--arc-icon-color) 18%, transparent);
+    color: var(--arc-icon-color);
+  }
+
+  .header-icon ha-icon {
+    --mdc-icon-size: 28px;
   }
 
   .status {

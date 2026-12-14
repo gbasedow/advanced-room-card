@@ -1,76 +1,213 @@
 import type { HomeAssistant } from "./types";
 
-const STRINGS = {
-  en: {
-    light: "Light",
-    temperature: "Temperature",
-    humidity: "Humidity",
-    window: "Windows",
-    cover: "Covers",
-    scenes: "Scenes",
-    plant: "Plants",
-    lights_on: "At least one light is on",
-    lights_off: "All lights are off",
-    heating: "Heating",
-    windows_open: "At least one window is open",
-    windows_closed: "All windows are closed",
-    covers_open: "At least one cover is open",
-    covers_closed: "All covers are closed",
-    plants_problem: "At least one plant reports a problem",
-    plants_ok: "All plants are fine",
-    area_missing: "Area not found",
-    no_area: "Please select an area",
-    close: "Close",
-    choose: "Choose entity",
-    // editor
-    "editor.area": "Area",
-    "editor.label": "Hide entities with label",
-    "editor.name": "Name (optional, defaults to the area name)",
-    "editor.icon": "Icon (optional, defaults to the area icon)",
-    "editor.light_tap_action": "Light tap action",
-    "editor.cover_tap_action": "Cover tap action",
-    "editor.toggle": "Toggle all",
-    "editor.list": "Details / selection list",
-  },
-  de: {
-    light: "Licht",
-    temperature: "Temperatur",
-    humidity: "Luftfeuchtigkeit",
-    window: "Fenster",
-    cover: "Rollläden",
-    scenes: "Szenen",
-    plant: "Pflanzen",
-    lights_on: "Mindestens ein Licht ist an",
-    lights_off: "Alle Lichter sind aus",
-    heating: "Heizt",
-    windows_open: "Mindestens ein Fenster ist offen",
-    windows_closed: "Alle Fenster sind geschlossen",
-    covers_open: "Mindestens ein Rollladen ist offen",
-    covers_closed: "Alle Rollläden sind geschlossen",
-    plants_problem: "Mindestens eine Pflanze meldet ein Problem",
-    plants_ok: "Allen Pflanzen geht es gut",
-    area_missing: "Bereich nicht gefunden",
-    no_area: "Bitte einen Bereich auswählen",
-    close: "Schließen",
-    choose: "Entität auswählen",
-    "editor.area": "Bereich",
-    "editor.label": "Entitäten mit diesem Label ausblenden",
-    "editor.name": "Name (optional, sonst Bereichsname)",
-    "editor.icon": "Icon (optional, sonst Bereichs-Icon)",
-    "editor.light_tap_action": "Tipp-Aktion Licht",
-    "editor.cover_tap_action": "Tipp-Aktion Rollladen",
-    "editor.toggle": "Alle umschalten",
-    "editor.list": "Details / Auswahlliste",
-  },
-} as const;
+const EN = {
+  light: "Light",
+  temperature: "Temperature",
+  humidity: "Humidity",
+  climate: "Thermostats",
+  window: "Windows",
+  cover: "Covers",
+  scenes: "Scenes",
+  plant: "Plants",
+  extra_default: "More",
+  lights_on: "At least one light is on",
+  lights_off: "All lights are off",
+  heating: "Heating",
+  not_heating: "Not heating",
+  windows_open: "At least one window is open",
+  windows_closed: "All windows are closed",
+  covers_open: "At least one cover is open",
+  covers_closed: "All covers are closed",
+  plants_problem: "At least one plant reports a problem",
+  plants_ok: "All plants are fine",
+  area_missing: "Area not found",
+  no_area: "Please select an area",
+  close: "Close",
+  choose: "Choose entity",
 
-export type StringKey = keyof (typeof STRINGS)["en"];
+  // editor: sections
+  "editor.section.basics": "Basic settings",
+  "editor.section.visibility": "Show elements",
+  "editor.section.tap": "Tap behaviour",
+  "editor.section.colors": "Colours",
+  "editor.section.entities": "Manual entities",
+  "editor.section.extra": "More entities button",
+  // editor: basics
+  "editor.area": "Area",
+  "editor.label": "Hide entities with label",
+  "editor.label.helper":
+    "Only affects automatically detected entities. Manually selected entities are always shown.",
+  "editor.name": "Name",
+  "editor.name.helper": "Empty: name of the area.",
+  "editor.icon": "Icon",
+  "editor.icon.helper": "Empty: icon of the area. If that is empty too, no icon is shown.",
+  "editor.icon_color": "Icon colour",
+  "editor.icon_color.helper": "Colour of the header icon and its round background. Empty: theme primary colour.",
+  "editor.background_color": "Card background colour",
+  "editor.background_color.helper": "Empty: theme card background.",
+  // editor: visibility
+  "editor.show_light": "Light",
+  "editor.show_temperature": "Temperature",
+  "editor.show_humidity": "Humidity",
+  "editor.show_climate": "Thermostats",
+  "editor.show_window": "Windows",
+  "editor.show_cover": "Covers",
+  "editor.show_scenes": "Scenes",
+  "editor.show_plants": "Plants",
+  // editor: tap
+  "editor.light_tap_action": "Light tap action",
+  "editor.light_tap_action.helper":
+    "Toggle: a tap switches all lights together, long press or double click opens the details.",
+  "editor.cover_tap_action": "Cover tap action",
+  "editor.cover_tap_action.helper":
+    "Toggle: a tap opens or closes all covers together, long press or double click opens the details.",
+  "editor.toggle": "Toggle all",
+  "editor.list": "Details / selection list",
+  // editor: colours
+  "editor.light_color": "Light colour",
+  "editor.light_color.helper": "Replaces the colour shown while a light is on.",
+  "editor.climate_color": "Thermostat colour",
+  "editor.climate_color.helper": "Fixed colour; replaces the orange heating highlight.",
+  "editor.window_color": "Window colour",
+  "editor.window_color.helper": "Fixed colour for open and closed windows.",
+  "editor.cover_color": "Cover colour",
+  "editor.cover_color.helper": "Replaces the blue shown while a cover is open.",
+  "editor.plant_color": "Plant colour",
+  "editor.plant_color.helper": "Fixed colour; replaces the green and the warning colour.",
+  // editor: manual entities
+  "editor.entities.helper":
+    "If entities are selected here, they completely replace the automatic detection for this element. The label filter does not apply to them.",
+  "editor.light_entities": "Lights",
+  "editor.temperature_entities": "Temperature sensors",
+  "editor.temperature_entities.helper":
+    "Replaces the temperature sensor of the area settings. Several sensors: mean value, tap opens a list.",
+  "editor.humidity_entities": "Humidity sensors",
+  "editor.humidity_entities.helper":
+    "Replaces the humidity sensor of the area settings. Several sensors: mean value, tap opens a list.",
+  "editor.climate_entities": "Thermostats",
+  "editor.window_entities": "Windows",
+  "editor.cover_entities": "Covers",
+  "editor.scene_entities": "Scenes",
+  "editor.plant_entities": "Plants",
+  // editor: extra button
+  "editor.extra_button_entities": "Entities",
+  "editor.extra_button_entities.helper":
+    "The button only appears if at least one entity is selected. A tap always opens a selection list.",
+  "editor.extra_button_name": "Name",
+  "editor.extra_button_name.helper": "Empty: “More”.",
+  "editor.extra_button_icon": "Icon",
+  "editor.extra_button_icon.helper": "Empty: mdi:dots-horizontal.",
+};
+
+export type StringKey = keyof typeof EN;
+
+const DE: Record<StringKey, string> = {
+  light: "Licht",
+  temperature: "Temperatur",
+  humidity: "Luftfeuchtigkeit",
+  climate: "Thermostate",
+  window: "Fenster",
+  cover: "Rollläden",
+  scenes: "Szenen",
+  plant: "Pflanzen",
+  extra_default: "Weitere",
+  lights_on: "Mindestens ein Licht ist an",
+  lights_off: "Alle Lichter sind aus",
+  heating: "Heizt",
+  not_heating: "Heizt nicht",
+  windows_open: "Mindestens ein Fenster ist offen",
+  windows_closed: "Alle Fenster sind geschlossen",
+  covers_open: "Mindestens ein Rollladen ist offen",
+  covers_closed: "Alle Rollläden sind geschlossen",
+  plants_problem: "Mindestens eine Pflanze meldet ein Problem",
+  plants_ok: "Allen Pflanzen geht es gut",
+  area_missing: "Bereich nicht gefunden",
+  no_area: "Bitte einen Bereich auswählen",
+  close: "Schließen",
+  choose: "Entität auswählen",
+
+  "editor.section.basics": "Grundeinstellungen",
+  "editor.section.visibility": "Elemente anzeigen",
+  "editor.section.tap": "Tipp-Verhalten",
+  "editor.section.colors": "Farben",
+  "editor.section.entities": "Manuelle Entitäten",
+  "editor.section.extra": "Button „Weitere Entitäten“",
+  "editor.area": "Bereich",
+  "editor.label": "Entitäten mit diesem Label ausblenden",
+  "editor.label.helper":
+    "Wirkt nur auf automatisch ermittelte Entitäten. Manuell ausgewählte Entitäten werden immer angezeigt.",
+  "editor.name": "Name",
+  "editor.name.helper": "Leer: Name des Bereichs.",
+  "editor.icon": "Icon",
+  "editor.icon.helper": "Leer: Icon des Bereichs. Ist auch das leer, wird kein Icon angezeigt.",
+  "editor.icon_color": "Icon-Farbe",
+  "editor.icon_color.helper":
+    "Farbe des Kopf-Icons und seiner runden Hintergrundfläche. Leer: Primärfarbe des Themes.",
+  "editor.background_color": "Hintergrundfarbe der Karte",
+  "editor.background_color.helper": "Leer: Kartenhintergrund des Themes.",
+  "editor.show_light": "Licht",
+  "editor.show_temperature": "Temperatur",
+  "editor.show_humidity": "Luftfeuchtigkeit",
+  "editor.show_climate": "Thermostate",
+  "editor.show_window": "Fenster",
+  "editor.show_cover": "Rollläden",
+  "editor.show_scenes": "Szenen",
+  "editor.show_plants": "Pflanzen",
+  "editor.light_tap_action": "Tipp-Aktion Licht",
+  "editor.light_tap_action.helper":
+    "Umschalten: Ein Tipp schaltet alle Lichter gemeinsam, langes Drücken oder Doppelklick öffnet die Details.",
+  "editor.cover_tap_action": "Tipp-Aktion Rollladen",
+  "editor.cover_tap_action.helper":
+    "Umschalten: Ein Tipp fährt alle Rollläden gemeinsam auf oder zu, langes Drücken oder Doppelklick öffnet die Details.",
+  "editor.toggle": "Alle umschalten",
+  "editor.list": "Details / Auswahlliste",
+  "editor.light_color": "Farbe Licht",
+  "editor.light_color.helper": "Ersetzt die Farbe, solange ein Licht an ist.",
+  "editor.climate_color": "Farbe Thermostate",
+  "editor.climate_color.helper": "Feste Farbe; ersetzt auch die orange Heiz-Hervorhebung.",
+  "editor.window_color": "Farbe Fenster",
+  "editor.window_color.helper": "Feste Farbe für offene und geschlossene Fenster.",
+  "editor.cover_color": "Farbe Rollladen",
+  "editor.cover_color.helper": "Ersetzt das Blau, solange ein Rollladen offen ist.",
+  "editor.plant_color": "Farbe Pflanzen",
+  "editor.plant_color.helper": "Feste Farbe; ersetzt Grün und Warnfarbe.",
+  "editor.entities.helper":
+    "Sind hier Entitäten ausgewählt, ersetzen sie die automatische Ermittlung für dieses Element vollständig. Der Label-Filter wirkt nicht auf sie.",
+  "editor.light_entities": "Lichter",
+  "editor.temperature_entities": "Temperatursensoren",
+  "editor.temperature_entities.helper":
+    "Ersetzt den Temperatursensor aus den Bereichseinstellungen. Mehrere Sensoren: Mittelwert, Tipp öffnet eine Liste.",
+  "editor.humidity_entities": "Luftfeuchtigkeitssensoren",
+  "editor.humidity_entities.helper":
+    "Ersetzt den Luftfeuchtigkeitssensor aus den Bereichseinstellungen. Mehrere Sensoren: Mittelwert, Tipp öffnet eine Liste.",
+  "editor.climate_entities": "Thermostate",
+  "editor.window_entities": "Fenster",
+  "editor.cover_entities": "Rollläden",
+  "editor.scene_entities": "Szenen",
+  "editor.plant_entities": "Pflanzen",
+  "editor.extra_button_entities": "Entitäten",
+  "editor.extra_button_entities.helper":
+    "Der Button erscheint nur, wenn mindestens eine Entität ausgewählt ist. Ein Tipp öffnet immer eine Auswahlliste.",
+  "editor.extra_button_name": "Name",
+  "editor.extra_button_name.helper": "Leer: „Weitere“.",
+  "editor.extra_button_icon": "Icon",
+  "editor.extra_button_icon.helper": "Leer: mdi:dots-horizontal.",
+};
+
+const STRINGS: Record<string, Record<StringKey, string>> = { en: EN, de: DE };
 
 export const languageOf = (hass?: HomeAssistant): string =>
   hass?.locale?.language ?? hass?.language ?? "en";
 
 export function localize(hass: HomeAssistant | undefined, key: StringKey): string {
   const lang = languageOf(hass).split("-")[0];
-  const table = (STRINGS as Record<string, Record<StringKey, string>>)[lang] ?? STRINGS.en;
-  return table[key] ?? STRINGS.en[key];
+  const table = STRINGS[lang] ?? EN;
+  return table[key] ?? EN[key];
+}
+
+/** Like `localize`, but returns `undefined` for unknown keys (editor helpers). */
+export function localizeOptional(hass: HomeAssistant | undefined, key: string): string | undefined {
+  const lang = languageOf(hass).split("-")[0];
+  const table = (STRINGS[lang] ?? EN) as Record<string, string>;
+  return table[key] ?? (EN as Record<string, string>)[key];
 }
