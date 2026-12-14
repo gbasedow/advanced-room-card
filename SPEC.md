@@ -269,8 +269,11 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   mindestens eine Lampe der Gruppe an ist, sonst neutral/grau.
 - `light_tap_action: toggle` (Standard): Ein einfacher Tipp schaltet **alle**
   Lichter der Gruppe gemeinsam an/aus (toggle). Langes Drücken (oder
-  Doppelklick) öffnet stattdessen den Detaildialog bzw. bei mehreren Lampen
-  die Auswahlliste.
+  Doppelklick) öffnet stattdessen bei genau einer Lampe direkt deren
+  Detaildialog, bei mehreren Lampen die In-Card-Auswahlliste (siehe
+  Abschnitt „Auswahllisten (In-Card-Overlay)“) – also dieselbe Liste wie
+  bei `light_tap_action: list`, nur zusätzlich zum Toggle-Tipp statt an
+  dessen Stelle.
 - `light_tap_action: list`: folgt dem allgemeinen Tap-Prinzip oben (immer
   Detail/Auswahl, kein Schalten per Tipp).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
@@ -366,7 +369,10 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   falls gesetzt.
 - `cover_tap_action: toggle` (Standard): Ein Tipp schaltet **alle** Rollläden
   der Gruppe gemeinsam um – je nach aktuellem Gesamtstatus zwischen „alle
-  auf“ und „alle zu“.
+  auf“ und „alle zu“. Langes Drücken (oder Doppelklick) öffnet zusätzlich
+  bei genau einem Rollladen direkt dessen Detaildialog, bei mehreren die
+  In-Card-Auswahlliste (siehe Abschnitt „Auswahllisten (In-Card-Overlay)“)
+  – analog zum Verhalten bei Licht.
 - `cover_tap_action: list`: folgt dem allgemeinen Tap-Prinzip (Detail/Auswahl
   statt Schalten).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls

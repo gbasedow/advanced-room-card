@@ -52,6 +52,16 @@ Ist der Wert nicht verfügbar, ersatzweise weiter „OK“/„Problem“ anzeige
 Die Kachel selbst (Status in der Kachel-Zeile, nicht die Liste) bleibt wie
 bisher bei „OK“/„Problem“.
 
+### 4. Licht/Rollladen bei `*_tap_action: toggle`: langes Drücken/Doppelklick weiterhin zur Liste
+Bei `light_tap_action: toggle` (bereits bisheriges Verhalten bei Licht) und
+neu auch bei `cover_tap_action: toggle` gilt: Der einfache Tipp schaltet
+weiterhin **alle** Entitäten der Gruppe gemeinsam um. **Zusätzlich** öffnet
+langes Drücken (oder Doppelklick) bei genau einer Entität direkt deren
+Detaildialog, bei mehreren die neue In-Card-Auswahlliste aus Punkt 2 (nicht
+mehr ein natives Popup) – inhaltlich identisch zur Liste, die bei
+`*_tap_action: list` ohnehin schon per einfachem Tipp erscheint, hier eben
+zusätzlich zum Toggle-Tipp statt an dessen Stelle.
+
 ### Nicht umsetzen
 Ein Auf-/Zuklappen der Karte (collapsible) war zwischenzeitlich im
 Gespräch, wurde vom Nutzer aber wieder verworfen – **nicht** umsetzen,
