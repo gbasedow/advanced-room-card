@@ -191,11 +191,53 @@ Die Karte gliedert sich in vier Bereiche untereinander:
    „Thermostat“, „Rollladen“, „Pflanzen“, bzw. `extra_button_name`); ist
    `show_tile_status` an, zusätzlich eine kurze Statuszeile (z. B. „An“,
    „Geschlossen“, „2/2“, Solltemperatur beim Thermostat).
+   **Kompakte Darstellung (neuer Standard, nicht konfigurierbar):** Die
+   Kacheln sind flacher als bisher, mit kleinerem Icon und kleinerer,
+   schmalerer Schrift für Beschriftung und Statuszeile – deutlich
+   kompakter als die ursprüngliche Umsetzung, damit mehrere Raumkarten
+   (eine je Bereich) auf einem Dashboard nebeneinander/untereinander nicht
+   zu viel Platz beanspruchen. Es gibt dafür **keinen** separaten
+   „kompakt“-Schalter – die kompakte Darstellung ist der einzige Stil.
 4. **Szenen-Zeile:** ganz unten, eigene Zeile mit kleinen Schaltflächen je
    Szenen-Entität (wie bisher).
 
 Chips/Kacheln brechen bei schmaler Kartenbreite responsive um (siehe
 „Responsive“ oben).
+
+## Auswahllisten (In-Card-Overlay)
+
+Überall dort, wo laut „Elemente im Detail“ eine **Auswahlliste** geöffnet
+wird (mehrere Entitäten in einer Gruppe), erscheint diese **innerhalb der
+Karte** als Overlay/Bottom-Sheet – **nicht** als natives Home-Assistant-
+More-Info-Popup über dem ganzen Bildschirm. Vorbild ist ein abgerundetes
+Panel, das über der (im Hintergrund abgedunkelten/inaktiven) Karte
+eingeblendet wird:
+
+- **Titel** oben links: Name der Gruppe (z. B. „Licht“, „Thermostate“,
+  „Rollladen“, „Pflanzen“, „Leistung“, bzw. `extra_button_name`).
+- **Schließen-Button** (×) oben rechts. Das Overlay schließt außerdem, wenn
+  auf die abgedunkelte Karte außerhalb des Panels getippt wird, oder erneut
+  auf den auslösenden Chip/die Kachel.
+- **Eine Zeile pro Entität:** Icon, Name, aktueller Zustand/Wert (z. B.
+  „20°“ bei Thermostaten, Wattzahl bei Leistungssensoren), sowie ein
+  eigener **Info-Button** (ⓘ) am Zeilenende, der den normalen
+  Home-Assistant-Detaildialog (more-info) dieser einzelnen Entität öffnet.
+- **Tippen auf die Zeile selbst** (außerhalb des Info-Buttons):
+  - Bei **schaltbaren** Gruppen (Licht, Rollladen) schaltet dies die
+    einzelne Entität um (toggle) – Hinweistext unten im Panel: „Antippen
+    schaltet einzeln.“
+  - Bei **nicht schaltbaren** Gruppen (Thermostate, Pflanzen, Leistung,
+    „Weitere Entitäten“) öffnet Tippen auf die Zeile ebenfalls direkt den
+    Detaildialog (wie der Info-Button) – kein Umschalten, da es keine
+    sinnvolle Toggle-Aktion gibt.
+- **Sammel-Buttons unten im Panel**, nur bei schaltbaren Gruppen: „Alle an“
+  / „Alles aus“ bei Licht; „Alle auf“ / „Alle zu“ bei Rollladen – schalten
+  alle Entitäten der Liste gemeinsam (dieselbe Aktion wie der Toggle-Tipp
+  auf die Kachel selbst bei genau einer Entität).
+
+Dieses Overlay-Verhalten gilt für jede Gruppe, die laut den folgenden
+Abschnitten „eine Auswahlliste öffnet“ – es ersetzt dort überall das
+generische native Auswahl-Popup durch die obige In-Card-Darstellung.
 
 ## Elemente im Detail
 
@@ -205,8 +247,10 @@ und für Temperatur/Luftfeuchtigkeit gilt, sobald dort **mehrere** manuelle
 Entitäten gesetzt sind:
 - Genau **eine** Entität in der Gruppe → Tipp öffnet direkt deren
   Detaildialog (more-info).
-- **Mehrere** Entitäten → Tipp öffnet eine Auswahlliste der Entitäten; Tippen
-  auf einen Listeneintrag öffnet dessen Detaildialog.
+- **Mehrere** Entitäten → Tipp öffnet eine Auswahlliste der Entitäten als
+  In-Card-Overlay (siehe Abschnitt „Auswahllisten (In-Card-Overlay)“ oben);
+  Tippen auf einen Listeneintrag öffnet dessen Detaildialog (bzw. schaltet
+  ihn einzeln um, bei den dort genannten schaltbaren Gruppen).
 
 Temperatur und Luftfeuchtigkeit beziehen sich im Normalfall (keine oder genau
 eine manuelle Entität) auf **genau eine** Sensor-Entität – aus der
@@ -274,9 +318,11 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   (nicht verfügbare Entitäten werden bei der Summenbildung ausgelassen).
 - Farbe neutral (kein Zustands-/Warnfarben-Konzept in v1).
 - Tipp: Bei genau einer Quell-Entität öffnet der Tipp direkt deren
-  Detaildialog. Bei mehreren öffnet der Tipp eine Auswahlliste **aller**
-  Leistungs-Entitäten, die neben dem Namen zusätzlich deren aktuellen Wert
-  zeigt; Tippen auf einen Listeneintrag öffnet dessen Detaildialog.
+  Detaildialog. Bei mehreren öffnet der Tipp das In-Card-Overlay (siehe
+  oben) mit **allen** Leistungs-Entitäten, das neben dem Namen zusätzlich
+  deren aktuellen Wert in Watt zeigt (keine Sammel-Buttons, da Leistung
+  keine schaltbare Gruppe ist); Tippen auf einen Listeneintrag öffnet
+  dessen Detaildialog.
 
 ### Thermostat – Kachel (`climate.*`)
 - Icon: Heizkörper-Symbol (z. B. `mdi:radiator`), fest – wechselt **nicht**

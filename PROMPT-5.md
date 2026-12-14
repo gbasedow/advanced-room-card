@@ -1,0 +1,69 @@
+# Startprompt – Runde 5 (Claude Code)
+
+Lies zuerst `SPEC.md` (aktueller Stand, Runde 5) und `CLAUDE.md` in diesem
+Repository neu ein. Die Karte existiert bereits (Runde 1–4 sind umgesetzt
+und gemerged). Dieser Prompt beschreibt **nur die Änderungen** gegenüber dem
+aktuellen Stand – kein Rebuild von Grund auf.
+
+## Was zu tun ist
+
+### 1. Kompaktere Kacheln als neuer Standard (kein neues Config-Feld)
+Die großen Kacheln (Licht, Thermostat, Rollladen, Pflanzen, „Weitere
+Entitäten“) werden deutlich kompakter: flacher, kleineres Icon, kleinere
+und schmalere Schrift für Beschriftung und Statuszeile. Es gibt **keinen**
+„kompakt“-Schalter – das ist der einzige, neue Standard-Stil (ersetzt die
+bisherige, größere Darstellung komplett). Hintergrund: Mehrere
+Raumkarten (eine je Bereich) sollen auf einem Dashboard nebeneinander
+Platz finden, ohne zu lang/unruhig zu wirken. Siehe SPEC.md Abschnitt
+„Layout“, Unterpunkt „Kompakte Darstellung“.
+
+### 2. Auswahllisten als In-Card-Overlay statt nativem Popup
+**Wichtigste inhaltliche Änderung dieser Runde.** Überall, wo bisher bei
+mehreren Entitäten eine Auswahlliste geöffnet wurde (Licht, Thermostate,
+Rollladen, Pflanzen, Leistung, „Weitere Entitäten“), erscheint diese jetzt
+**innerhalb der Karte** als Overlay/Bottom-Sheet, nicht mehr als natives
+Home-Assistant-More-Info-Popup. Siehe SPEC.md, neuer Abschnitt
+„Auswahllisten (In-Card-Overlay)“, für die genaue Gestaltung:
+
+- Panel über der (im Hintergrund abgedunkelten) Karte, mit Titel (Name der
+  Gruppe) oben links und Schließen-Button (×) oben rechts.
+- Pro Zeile: Icon, Name, aktueller Zustand/Wert, Info-Button (ⓘ) → öffnet
+  den normalen Detaildialog dieser Entität.
+- Tippen auf eine Zeile selbst: bei **schaltbaren** Gruppen (Licht,
+  Rollladen) schaltet das die einzelne Entität um (Hinweistext „Antippen
+  schaltet einzeln.“); bei **nicht schaltbaren** Gruppen (Thermostate,
+  Pflanzen, Leistung, Weitere Entitäten) öffnet es direkt den Detaildialog.
+- Bei schaltbaren Gruppen zusätzlich zwei Sammel-Buttons unten im Panel:
+  „Alle an“/„Alles aus“ (Licht) bzw. „Alle auf“/„Alle zu“ (Rollladen).
+- Schließen: ×-Button, Tippen außerhalb des Panels auf die abgedunkelte
+  Karte, oder erneutes Tippen auf den auslösenden Chip/die Kachel.
+
+Dies betrifft die Implementierung von `_detailOrList` (bzw. der
+entsprechenden Stelle in `src/advanced-room-card.ts`) grundlegend: statt
+eines nativen Dialogs/Popups wird ein eigenes, in der Karte gerendertes
+Overlay-Element benötigt (z. B. als zusätzlicher Zustand/eigenes
+Lit-Template, das bedingt über den normalen Karteninhalt gelegt wird).
+
+### Nicht umsetzen
+Ein Auf-/Zuklappen der Karte (collapsible) war zwischenzeitlich im
+Gespräch, wurde vom Nutzer aber wieder verworfen – **nicht** umsetzen,
+kein entsprechendes Config-Feld einbauen.
+
+## Betroffene Dateien (voraussichtlich)
+
+- `src/advanced-room-card.ts` – neues In-Card-Overlay (Rendering,
+  Zustandsverwaltung „welche Gruppe ist gerade als Liste geöffnet“),
+  kompaktere Kachel-Templates.
+- `src/styles.ts` – neue Styles für Overlay (abgedunkelter Hintergrund,
+  Panel, Listenzeilen, Sammel-Buttons) sowie angepasste, kompaktere
+  Kachel-Styles (kleinere Schrift/Icons).
+- `src/data.ts` – ggf. Hilfsfunktionen für Toggle-Aktionen einzelner
+  Entitäten in der Liste (Licht/Rollladen).
+- `src/localize.ts` – neue Strings (de/en): „Alle an“, „Alles aus“, „Alle
+  auf“, „Alle zu“, „Antippen schaltet einzeln.“
+- `README.md` – Screenshot-Beschreibung ggf. aktualisieren.
+
+## Abschluss
+
+Wie gewohnt: `npm run build` ausführen, auf offensichtliche Fehler prüfen,
+alles in einem sinnvollen Commit (oder wenigen Commits) committen.
