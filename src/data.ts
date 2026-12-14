@@ -1,4 +1,4 @@
-import type { HassEntity, HomeAssistant } from "./types";
+import type { AdvancedRoomCardConfig, GroupKey, HassEntity, HomeAssistant } from "./types";
 
 /** States that mean "no usable value". */
 export const UNAVAILABLE_STATES = new Set(["unavailable", "unknown"]);
@@ -6,24 +6,52 @@ export const UNAVAILABLE_STATES = new Set(["unavailable", "unknown"]);
 export const isAvailable = (stateObj: HassEntity | undefined): stateObj is HassEntity =>
   !!stateObj && !UNAVAILABLE_STATES.has(stateObj.state);
 
-/** Entity IDs of one area, already grouped for the card elements. */
+/** Entity IDs per card element, after automatic detection and overrides. */
 export interface RoomEntities {
   lights: string[];
+  temperature: string[];
+  humidity: string[];
   climates: string[];
   windows: string[];
   covers: string[];
   scenes: string[];
   plants: string[];
+  extra: string[];
 }
 
 export const emptyRoom = (): RoomEntities => ({
   lights: [],
+  temperature: [],
+  humidity: [],
   climates: [],
   windows: [],
   covers: [],
   scenes: [],
   plants: [],
+  extra: [],
 });
+
+/** Config key of the manual entity list of every group. */
+export const OVERRIDE_KEYS = {
+  light: "light_entities",
+  temperature: "temperature_entities",
+  humidity: "humidity_entities",
+  climate: "climate_entities",
+  window: "window_entities",
+  cover: "cover_entities",
+  scene: "scene_entities",
+  plant: "plant_entities",
+} as const satisfies Record<GroupKey, keyof AdvancedRoomCardConfig>;
+
+/** Normalised manual list: strings only, trimmed, de-duplicated. */
+export function manualList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  for (const v of value) {
+    if (typeof v === "string" && v.trim()) seen.add(v.trim());
+  }
+  return [...seen];
+}
 
 /**
  * Returns all entity IDs that belong to `areaId` according to SPEC.md:
@@ -34,6 +62,8 @@ export const emptyRoom = (): RoomEntities => ({
  *   e.g. the internal chip temperature of a smart plug does not end up in
  *   the room temperature (same behaviour as the built-in area card).
  * - Entities carrying `labelId` are skipped (label filter, all domains).
+ *   The label filter only applies to these automatically found entities,
+ *   never to manually configured ones.
  */
 export function computeAreaEntityIds(
   hass: HomeAssistant,
@@ -73,51 +103,104 @@ export const entityName = (hass: HomeAssistant, entityId: string): string => {
   return entityId;
 };
 
+const sortByName = (hass: HomeAssistant, list: string[]): string[] => {
+  const language = hass.locale?.language ?? hass.language;
+  return list.sort((a, b) =>
+    entityName(hass, a).localeCompare(entityName(hass, b), language, {
+      sensitivity: "base",
+      numeric: true,
+    }),
+  );
+};
+
 /**
- * Groups area entities by domain / device class. Entities without a state
- * object (not yet loaded or orphaned) are ignored. Every group is sorted by
+ * Groups the automatically found area entities by domain / device class.
+ * Entities without a state object are ignored. Every group is sorted by
  * display name so lists and scene buttons have a stable order.
  */
-export function groupRoomEntities(hass: HomeAssistant, entityIds: string[]): RoomEntities {
-  const room = emptyRoom();
+export function groupAreaEntities(
+  hass: HomeAssistant,
+  entityIds: string[],
+): Pick<RoomEntities, "lights" | "climates" | "windows" | "covers" | "scenes" | "plants"> {
+  const groups = {
+    lights: [] as string[],
+    climates: [] as string[],
+    windows: [] as string[],
+    covers: [] as string[],
+    scenes: [] as string[],
+    plants: [] as string[],
+  };
 
   for (const entityId of entityIds) {
     const stateObj = hass.states[entityId];
     if (!stateObj) continue;
     const domain = entityId.split(".", 1)[0];
-    const deviceClass = stateObj.attributes.device_class;
-
     switch (domain) {
       case "light":
-        room.lights.push(entityId);
+        groups.lights.push(entityId);
         break;
       case "climate":
-        room.climates.push(entityId);
+        groups.climates.push(entityId);
         break;
       case "binary_sensor":
-        if (deviceClass === "window") room.windows.push(entityId);
+        if (stateObj.attributes.device_class === "window") groups.windows.push(entityId);
         break;
       case "cover":
-        room.covers.push(entityId);
+        groups.covers.push(entityId);
         break;
       case "scene":
-        room.scenes.push(entityId);
+        groups.scenes.push(entityId);
         break;
       case "plant":
-        room.plants.push(entityId);
+        groups.plants.push(entityId);
         break;
       default:
         break;
     }
   }
+  for (const list of Object.values(groups)) sortByName(hass, list);
+  return groups;
+}
 
-  const byName = (a: string, b: string) =>
-    entityName(hass, a).localeCompare(entityName(hass, b), hass.locale?.language ?? hass.language, {
-      sensitivity: "base",
-      numeric: true,
-    });
-  for (const list of Object.values(room) as string[][]) list.sort(byName);
-  return room;
+/**
+ * Resolves the entities of every card element (SPEC.md "Manuelle
+ * Entitäten-Overrides"):
+ * - A non-empty `*_entities` list replaces the automatic detection of that
+ *   one group completely. It is used in the configured order and filtered
+ *   to entities that have a state; the label filter does not apply.
+ * - Otherwise the automatically found area entities are used (label filter
+ *   already applied in `autoIds`).
+ * - Temperature / humidity fall back to the sensor configured in the area
+ *   settings. That sensor is kept even without a state, so the element shows
+ *   a placeholder value instead of disappearing.
+ * - `extra_button_entities` is manual only.
+ */
+export function resolveRoom(
+  hass: HomeAssistant,
+  config: AdvancedRoomCardConfig,
+  autoIds: string[],
+): RoomEntities {
+  const auto = groupAreaEntities(hass, autoIds);
+  const manual = (group: GroupKey): string[] | undefined => {
+    const list = manualList(config[OVERRIDE_KEYS[group]]);
+    return list.length ? list.filter((id) => !!hass.states[id]) : undefined;
+  };
+  const areaSensor = (field: "temperature_entity_id" | "humidity_entity_id"): string[] => {
+    const id = hass.areas?.[config.area]?.[field];
+    return id ? [id] : [];
+  };
+
+  return {
+    lights: manual("light") ?? auto.lights,
+    temperature: manual("temperature") ?? areaSensor("temperature_entity_id"),
+    humidity: manual("humidity") ?? areaSensor("humidity_entity_id"),
+    climates: manual("climate") ?? auto.climates,
+    windows: manual("window") ?? auto.windows,
+    covers: manual("cover") ?? auto.covers,
+    scenes: manual("scene") ?? auto.scenes,
+    plants: manual("plant") ?? auto.plants,
+    extra: manualList(config.extra_button_entities).filter((id) => !!hass.states[id]),
+  };
 }
 
 const toNumber = (value: unknown): number | undefined => {
@@ -126,46 +209,79 @@ const toNumber = (value: unknown): number | undefined => {
   return Number.isFinite(num) ? num : undefined;
 };
 
-/** Value of a sensor that is configured directly in the area settings. */
-export interface AreaSensorValue {
-  entityId: string;
-  /** Numeric value, `undefined` while unavailable / not numeric. */
+export interface SensorSummary {
+  /** Value (mean for several sensors); `undefined` if none is usable. */
   value?: number;
+  /** Unit of the first usable sensor. */
   unit?: string;
 }
 
-/**
- * Reads the temperature or humidity sensor that the user selected in the
- * Home Assistant area settings (`area.temperature_entity_id` /
- * `area.humidity_entity_id`). Returns `undefined` when none is configured –
- * the element is then omitted. These sensors are deliberately not subject to
- * the label filter (SPEC.md).
- */
-export function readAreaSensor(
-  hass: HomeAssistant,
-  areaId: string,
-  field: "temperature_entity_id" | "humidity_entity_id",
-): AreaSensorValue | undefined {
-  const entityId = hass.areas?.[areaId]?.[field];
-  if (!entityId) return undefined;
-  const stateObj = hass.states[entityId];
-  if (!isAvailable(stateObj)) return { entityId };
-  return {
-    entityId,
-    value: toNumber(stateObj.state),
-    unit: stateObj.attributes.unit_of_measurement,
-  };
+/** Mean of the available, numeric sensor states (one sensor: its value). */
+export function summarizeSensors(hass: HomeAssistant, ids: string[]): SensorSummary {
+  let sum = 0;
+  let count = 0;
+  let unit: string | undefined;
+  for (const id of ids) {
+    const stateObj = hass.states[id];
+    if (!isAvailable(stateObj)) continue;
+    const num = toNumber(stateObj.state);
+    if (num === undefined) continue;
+    sum += num;
+    count += 1;
+    unit ??= stateObj.attributes.unit_of_measurement;
+  }
+  return count ? { value: sum / count, unit } : {};
 }
 
-/** True as soon as one thermostat of the area reports `hvac_action: heating`. */
+export interface ClimateTarget {
+  value?: number;
+  low?: number;
+  high?: number;
+}
+
+const targetOf = (stateObj: HassEntity): ClimateTarget | undefined => {
+  const value = toNumber(stateObj.attributes.temperature);
+  if (value !== undefined) return { value };
+  const low = toNumber(stateObj.attributes.target_temp_low);
+  const high = toNumber(stateObj.attributes.target_temp_high);
+  if (low !== undefined && high !== undefined) return { low, high };
+  return undefined;
+};
+
+/**
+ * Target temperature of the thermostat group. One thermostat: its target.
+ * Several: the common target if all available thermostats agree, otherwise
+ * `undefined` (SPEC.md: ambiguous → icon only, no value).
+ */
+export function climateTarget(hass: HomeAssistant, ids: string[]): ClimateTarget | undefined {
+  const targets: Array<ClimateTarget | undefined> = [];
+  for (const id of ids) {
+    const stateObj = hass.states[id];
+    if (!isAvailable(stateObj)) continue;
+    targets.push(targetOf(stateObj));
+  }
+  const first = targets[0];
+  if (!first) return undefined;
+  const same = targets.every(
+    (t) => t && t.value === first.value && t.low === first.low && t.high === first.high,
+  );
+  return same ? first : undefined;
+}
+
+/** True as soon as one thermostat of the group reports `hvac_action: heating`. */
 export const anyClimateHeating = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => hass.states[id]?.attributes.hvac_action === "heating");
 
+/** "on" for lights / switches / any toggle entity. */
 export const anyLightOn = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => hass.states[id]?.state === "on");
 
+/** Window sensors are open when "on" (a manually added cover: "open"). */
 export const anyWindowOpen = (hass: HomeAssistant, ids: string[]): boolean =>
-  ids.some((id) => hass.states[id]?.state === "on");
+  ids.some((id) => {
+    const state = hass.states[id]?.state;
+    return state === "on" || state === "open";
+  });
 
 /**
  * A cover counts as "not fully closed" when it is available and its state is
@@ -184,6 +300,3 @@ export const anyPlantProblem = (hass: HomeAssistant, ids: string[]): boolean =>
 /** cover supported_features bit flags */
 export const COVER_SUPPORT_OPEN = 1;
 export const COVER_SUPPORT_CLOSE = 2;
-
-export const supportsFeature = (stateObj: HassEntity, feature: number): boolean =>
-  ((stateObj.attributes.supported_features ?? 0) & feature) !== 0;
