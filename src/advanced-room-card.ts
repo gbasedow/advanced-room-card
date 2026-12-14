@@ -6,12 +6,13 @@ import {
   anyCoverOpen,
   anyLightOn,
   anyPlantProblem,
+  anyClimateHeating,
   anyWindowOpen,
   computeAreaEntityIds,
-  computeTemperature,
   entityName,
   groupRoomEntities,
   isAvailable,
+  readAreaSensor,
   type RoomEntities,
 } from "./data";
 import { Gesture } from "./gesture";
@@ -25,11 +26,11 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.0.0";
+const CARD_VERSION = "1.1.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 
-type ElementKey = "light" | "temperature" | "window" | "cover" | "plant";
+type ElementKey = "light" | "temperature" | "humidity" | "window" | "cover" | "plant";
 
 interface StatusItem {
   key: ElementKey;
@@ -131,19 +132,23 @@ export class AdvancedRoomCard extends LitElement {
   public getCardSize(): number {
     if (!this.hass || !this._config?.area) return 3;
     const room = this._room();
+    const areaId = this._config.area;
     const hasStatus =
       room.lights.length ||
-      room.temperatureSensors.length ||
-      room.climates.length ||
+      readAreaSensor(this.hass, areaId, "temperature_entity_id") ||
+      readAreaSensor(this.hass, areaId, "humidity_entity_id") ||
       room.windows.length ||
       room.covers.length ||
       room.plants.length;
     return 1 + (hasStatus ? 1 : 0) + (room.scenes.length ? 1 : 0);
   }
 
-  /** Sizing in the sections view. Height grows with the content. */
+  /**
+   * Sizing in the sections view: full section width (12 columns) by default,
+   * users can still shrink it via `grid_options`. Height grows with content.
+   */
   public getGridOptions(): Record<string, unknown> {
-    return { columns: 6, min_columns: 3 };
+    return { columns: 12, min_columns: 3 };
   }
 
   // ------------------------------------------------------------- lifecycle
@@ -171,8 +176,15 @@ export class AdvancedRoomCard extends LitElement {
       return true;
     }
     if (!this._config.area) return false;
-    const ids = this._areaEntityIds();
-    return ids.some((id) => oldHass.states[id] !== hass.states[id]);
+    const changedState = (id: string | null | undefined) =>
+      !!id && oldHass.states[id] !== hass.states[id];
+    // The area sensors may live outside the area / be labelled, so they are
+    // checked separately from the area entities.
+    const area = hass.areas?.[this._config.area];
+    if (changedState(area?.temperature_entity_id) || changedState(area?.humidity_entity_id)) {
+      return true;
+    }
+    return this._areaEntityIds().some(changedState);
   }
 
   // ------------------------------------------------------------------ data
@@ -285,14 +297,14 @@ export class AdvancedRoomCard extends LitElement {
 
   // ---------------------------------------------------------------- render
 
-  private _formatNumber(value: number): string {
+  private _formatNumber(value: number, digits: number): string {
     try {
       return new Intl.NumberFormat(languageOf(this.hass), {
-        maximumFractionDigits: 1,
-        minimumFractionDigits: 1,
+        maximumFractionDigits: digits,
+        minimumFractionDigits: digits,
       }).format(value);
     } catch {
-      return value.toFixed(1);
+      return value.toFixed(digits);
     }
   }
 
@@ -320,30 +332,47 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 2. Temperature
-    if (room.temperatureSensors.length || room.climates.length) {
-      const temp = computeTemperature(hass, room);
-      const value = temp.value !== undefined ? `${this._formatNumber(temp.value)} ${temp.unit}` : "–";
-      // Tap targets the thermostats; without thermostats the sensors (assumption, see README).
-      const targets = () => {
-        const r = this._room();
-        return r.climates.length ? r.climates : r.temperatureSensors;
-      };
+    // 2. Temperature – sensor configured in the HA area settings only.
+    const temperature = readAreaSensor(hass, config.area, "temperature_entity_id");
+    if (temperature) {
+      const heating = anyClimateHeating(hass, room.climates);
+      const unit = temperature.unit ?? hass.config?.unit_system?.temperature ?? "°C";
+      const value =
+        temperature.value !== undefined ? `${this._formatNumber(temperature.value, 1)} ${unit}` : "–";
+      const open = () => this._moreInfo(temperature.entityId);
       items.push({
         key: "temperature",
-        icon: temp.heating ? "mdi:radiator" : "mdi:thermometer",
+        icon: heating ? "mdi:radiator" : "mdi:thermometer",
         color: COLORS.heating,
-        emphasis: temp.heating ? "active" : "none",
+        emphasis: heating ? "active" : "none",
         label: t("temperature"),
-        stateText: temp.heating ? `${value} · ${t("heating")}` : value,
+        stateText: heating ? `${value} · ${t("heating")}` : value,
         value,
         holdEnabled: false,
-        onTap: () => this._detailOrList(targets(), "temperature"),
-        onHold: () => this._detailOrList(targets(), "temperature"),
+        onTap: open,
+        onHold: open,
       });
     }
 
-    // 3. Windows
+    // 3. Humidity – sensor configured in the HA area settings only, neutral.
+    const humidity = readAreaSensor(hass, config.area, "humidity_entity_id");
+    if (humidity) {
+      const value = humidity.value !== undefined ? `${this._formatNumber(humidity.value, 0)} %` : "–";
+      const open = () => this._moreInfo(humidity.entityId);
+      items.push({
+        key: "humidity",
+        icon: "mdi:water-percent",
+        emphasis: "none",
+        label: t("humidity"),
+        stateText: value,
+        value,
+        holdEnabled: false,
+        onTap: open,
+        onHold: open,
+      });
+    }
+
+    // 4. Windows
     if (room.windows.length) {
       const open = anyWindowOpen(hass, room.windows);
       items.push({
@@ -359,7 +388,7 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 4. Covers
+    // 5. Covers
     if (room.covers.length) {
       const open = anyCoverOpen(hass, room.covers);
       const toggle = (config.cover_tap_action ?? "toggle") === "toggle";
@@ -377,7 +406,7 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 6. Plants (scenes are rendered in their own row)
+    // 7. Plants (6. scenes are rendered in their own row)
     if (room.plants.length) {
       const problem = anyPlantProblem(hass, room.plants);
       items.push({
@@ -548,11 +577,13 @@ export class AdvancedRoomCard extends LitElement {
     const room = this._room();
     const items = this._statusItems(room);
     const title = this._config.name?.trim() || area.name;
+    // Icon fallback chain: config.icon → area.icon → no icon.
+    const icon = this._config.icon?.trim() || area.icon || undefined;
 
     return html`
       <ha-card>
         <div class="header">
-          ${area.icon ? html`<ha-icon class="area-icon" .icon=${area.icon}></ha-icon>` : nothing}
+          ${icon ? html`<ha-icon class="area-icon" .icon=${icon}></ha-icon>` : nothing}
           <span class="name">${title}</span>
         </div>
         ${items.length

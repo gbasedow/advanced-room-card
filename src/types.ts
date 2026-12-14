@@ -53,6 +53,10 @@ export interface AreaRegistryEntry {
   name: string;
   icon?: string | null;
   labels?: string[];
+  /** Temperature sensor selected in the area settings. */
+  temperature_entity_id?: string | null;
+  /** Humidity sensor selected in the area settings. */
+  humidity_entity_id?: string | null;
 }
 
 export interface HomeAssistant {
@@ -81,6 +85,7 @@ export interface AdvancedRoomCardConfig {
   area: string;
   label?: string;
   name?: string;
+  icon?: string;
   light_tap_action?: TapMode;
   cover_tap_action?: TapMode;
 }

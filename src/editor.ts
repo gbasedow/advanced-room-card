@@ -2,9 +2,9 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { localize, type StringKey } from "./localize";
 import type { AdvancedRoomCardConfig, HomeAssistant, TapMode } from "./types";
 
-type FieldName = "area" | "label" | "name" | "light_tap_action" | "cover_tap_action";
+type FieldName = "area" | "label" | "name" | "icon" | "light_tap_action" | "cover_tap_action";
 
-const OPTIONAL_FIELDS: FieldName[] = ["label", "name"];
+const OPTIONAL_FIELDS: FieldName[] = ["label", "name", "icon"];
 const TAP_FIELDS = ["light_tap_action", "cover_tap_action"] as const;
 const DEFAULT_TAP: TapMode = "toggle";
 
@@ -52,6 +52,7 @@ export class AdvancedRoomCardEditor extends LitElement {
       { name: "area", required: true, selector: { area: {} } },
       { name: "label", selector: { label: {} } },
       { name: "name", selector: { text: {} } },
+      { name: "icon", selector: { icon: {} } },
       {
         type: "grid",
         name: "",

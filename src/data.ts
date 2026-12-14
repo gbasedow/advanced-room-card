@@ -9,7 +9,6 @@ export const isAvailable = (stateObj: HassEntity | undefined): stateObj is HassE
 /** Entity IDs of one area, already grouped for the card elements. */
 export interface RoomEntities {
   lights: string[];
-  temperatureSensors: string[];
   climates: string[];
   windows: string[];
   covers: string[];
@@ -19,7 +18,6 @@ export interface RoomEntities {
 
 export const emptyRoom = (): RoomEntities => ({
   lights: [],
-  temperatureSensors: [],
   climates: [],
   windows: [],
   covers: [],
@@ -93,9 +91,6 @@ export function groupRoomEntities(hass: HomeAssistant, entityIds: string[]): Roo
       case "light":
         room.lights.push(entityId);
         break;
-      case "sensor":
-        if (deviceClass === "temperature") room.temperatureSensors.push(entityId);
-        break;
       case "climate":
         room.climates.push(entityId);
         break;
@@ -125,61 +120,46 @@ export function groupRoomEntities(hass: HomeAssistant, entityIds: string[]): Roo
   return room;
 }
 
-/** Arithmetic mean of the valid numbers, or `undefined` if there are none. */
-export function mean(values: number[]): number | undefined {
-  if (!values.length) return undefined;
-  return values.reduce((sum, v) => sum + v, 0) / values.length;
-}
-
 const toNumber = (value: unknown): number | undefined => {
   if (value === null || value === undefined || value === "") return undefined;
   const num = typeof value === "number" ? value : Number(value);
   return Number.isFinite(num) ? num : undefined;
 };
 
-export interface TemperatureSummary {
+/** Value of a sensor that is configured directly in the area settings. */
+export interface AreaSensorValue {
+  entityId: string;
+  /** Numeric value, `undefined` while unavailable / not numeric. */
   value?: number;
-  unit: string;
-  heating: boolean;
+  unit?: string;
 }
 
 /**
- * Room temperature per SPEC.md: mean of the temperature sensors; if no
- * sensor delivers a valid value, mean of the thermostats'
- * `current_temperature`. `heating` is true as soon as one thermostat reports
- * `hvac_action: heating`.
+ * Reads the temperature or humidity sensor that the user selected in the
+ * Home Assistant area settings (`area.temperature_entity_id` /
+ * `area.humidity_entity_id`). Returns `undefined` when none is configured –
+ * the element is then omitted. These sensors are deliberately not subject to
+ * the label filter (SPEC.md).
  */
-export function computeTemperature(hass: HomeAssistant, room: RoomEntities): TemperatureSummary {
-  const fallbackUnit = hass.config?.unit_system?.temperature ?? "°C";
-
-  const sensorValues: number[] = [];
-  let sensorUnit: string | undefined;
-  for (const id of room.temperatureSensors) {
-    const stateObj = hass.states[id];
-    if (!isAvailable(stateObj)) continue;
-    const num = toNumber(stateObj.state);
-    if (num === undefined) continue;
-    sensorValues.push(num);
-    sensorUnit ??= stateObj.attributes.unit_of_measurement;
-  }
-
-  const heating = room.climates.some(
-    (id) => hass.states[id]?.attributes.hvac_action === "heating",
-  );
-
-  if (sensorValues.length) {
-    return { value: mean(sensorValues), unit: sensorUnit ?? fallbackUnit, heating };
-  }
-
-  const climateValues: number[] = [];
-  for (const id of room.climates) {
-    const stateObj = hass.states[id];
-    if (!isAvailable(stateObj)) continue;
-    const num = toNumber(stateObj.attributes.current_temperature);
-    if (num !== undefined) climateValues.push(num);
-  }
-  return { value: mean(climateValues), unit: fallbackUnit, heating };
+export function readAreaSensor(
+  hass: HomeAssistant,
+  areaId: string,
+  field: "temperature_entity_id" | "humidity_entity_id",
+): AreaSensorValue | undefined {
+  const entityId = hass.areas?.[areaId]?.[field];
+  if (!entityId) return undefined;
+  const stateObj = hass.states[entityId];
+  if (!isAvailable(stateObj)) return { entityId };
+  return {
+    entityId,
+    value: toNumber(stateObj.state),
+    unit: stateObj.attributes.unit_of_measurement,
+  };
 }
+
+/** True as soon as one thermostat of the area reports `hvac_action: heating`. */
+export const anyClimateHeating = (hass: HomeAssistant, ids: string[]): boolean =>
+  ids.some((id) => hass.states[id]?.attributes.hvac_action === "heating");
 
 export const anyLightOn = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => hass.states[id]?.state === "on");
