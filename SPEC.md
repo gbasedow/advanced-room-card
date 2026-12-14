@@ -12,7 +12,7 @@ individuell eingefärbt werden.
 | Feld | Pflicht | Beschreibung |
 |---|---|---|
 | `area` | ja | Bereich (Area), dessen Entitäten die Karte automatisch darstellt. |
-| `label` | nein | Label; alle **automatisch ermittelten** Entitäten des Bereichs mit diesem Label werden ausgeblendet (gilt auch für die Leistungs-Summe). Wirkt **nicht** auf manuell festgelegte Entitäten – diese werden immer berücksichtigt. |
+| `label` | nein | **Label für ausgeschlossene Entitäten.** Alle **automatisch ermittelten** Entitäten des Bereichs mit diesem Label werden ausgeblendet (gilt auch für die Leistungs-Summe). Wirkt **nicht** auf manuell festgelegte Entitäten – diese werden immer berücksichtigt. |
 | `name` | nein | Überschreibt den Kartentitel. Leer = Bereichsname. |
 | `icon` | nein | Überschreibt das große Icon neben dem Kartentitel. Leer = Bereichs-Icon (`area.icon`), ist auch das leer: kein Icon. |
 | `icon_color` | nein | Farbe des großen Kopf-Icons und seiner runden Hintergrundfläche (Farbwähler). Leer = Theme-Primärfarbe. |
@@ -85,9 +85,10 @@ Standardfarbe.
 |---|---|
 | `light_color` | Licht-Kachel |
 | `climate_color` | Thermostat-Kachel (überschreibt auch die Heiz-Hervorhebung) |
-| `window_color` | Fenster-Chip |
+| `window_color` | Fenster-Chip (ersetzt **nur** die Farbe für den Zustand „offen“; der Zustand „geschlossen“ bleibt immer neutral) |
 | `cover_color` | Rollladen-Kachel |
-| `plant_color` | Pflanzen-Kachel |
+| `plant_color` | Pflanzen-Kachel (Icon/Text) |
+| `plant_problem_color` | Pflanzen-Kachel – Hintergrundfarbe der Kachel bei mindestens einer Pflanze mit Problem (Standard: Warnfarbe/Rot aus dem Theme) |
 | `icon_color` | Kopf-Icon (siehe oben) |
 
 Temperatur-, Luftfeuchtigkeit- und Leistungs-Chip sowie Szenen-Buttons
@@ -118,8 +119,10 @@ Die Karte besitzt einen **visuellen Editor** in Home Assistant; kein
 manuelles YAML notwendig. Der Editor ist in nachvollziehbare Abschnitte
 gegliedert (z. B. als `ha-expansion-panel`-Gruppen oder `ha-form`-Sections):
 
-1. **Grundeinstellungen:** Bereich (Area-Picker), Label (Label-Picker), Name
-   (Textfeld), Icon (Icon-Picker), Icon-Farbe (Farbwähler),
+1. **Grundeinstellungen:** Bereich (Area-Picker), Label (Label-Picker,
+   beschriftet „Label für ausgeschlossene Entitäten“, mit Hinweistext, dass
+   so gekennzeichnete Entitäten des Bereichs nicht automatisch angezeigt
+   werden), Name (Textfeld), Icon (Icon-Picker), Icon-Farbe (Farbwähler),
    Hintergrundfarbe (Farbwähler), Statuszeile in Kacheln anzeigen (Schalter).
 2. **Elemente anzeigen:** neun Schalter (acht Elemente + Heizbetrieb siehe
    unten), je mit Beschriftung des Elements.
@@ -177,8 +180,10 @@ Die Karte gliedert sich in vier Bereiche untereinander:
    abgerundeten farbigen Fläche (Primärfarbe des Themes in stark
    abgeschwächter Deckkraft als Hintergrund, Icon selbst in der vollen
    Primärfarbe – bzw. in `icon_color`, falls gesetzt), ähnlich einer
-   Area-Card-Kachel. Keine Untertitelzeile (z. B. „N Geräte aktiv“) in v1 –
-   diese Information wird nicht dargestellt.
+   Area-Card-Kachel. Der Raumname wird in **fest etwas größerer Schrift**
+   dargestellt als in der bisherigen Umsetzung (nicht konfigurierbar, keine
+   eigene Einstellung dafür). Keine Untertitelzeile (z. B. „N Geräte aktiv“)
+   in v1 – diese Information wird nicht dargestellt.
 2. **Chip-Zeile** (schmale, kleine Pills/Chips – reine Mess-/Statuswerte, in
    fester Reihenfolge): **Temperatur, Luftfeuchtigkeit, Leistung, Fenster.**
    Jeder Chip bleibt gemäß seinem jeweiligen Tap-Prinzip (siehe Abschnitt
@@ -353,9 +358,11 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 ### Fenster (`binary_sensor` mit `device_class: window`) – Chip
 - Nur **Gesamtstatus**, kein Öffnungsgrad: „alle geschlossen“ oder „mindestens
   eines offen“.
-- Farbe: auffällig (orange/rot), sobald mindestens eines offen ist; sonst
-  neutral/grau bzw. dezentes Grün – bzw. `window_color`, falls gesetzt
-  (ersetzt dann beide Zustandsfarben durch die feste Farbe).
+- Farbe: auffällig (orange/rot), sobald mindestens eines offen ist – bzw.
+  `window_color`, falls gesetzt (ersetzt dann **nur** die Farbe für den
+  Zustand „offen“). Im geschlossenen Zustand bleibt es immer bei der
+  neutralen/grauen bzw. dezent grünen Standardfarbe, unabhängig von
+  `window_color`.
 - Tipp folgt immer dem allgemeinen Tap-Prinzip (reine Anzeige + Navigation zum
   Detail/Liste, kein Schalten – Fenstersensoren sind nicht schaltbar).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
@@ -392,9 +399,16 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 ### Pflanzen (`plant.*`) – Kachel
 - Icon + Beschriftung „Pflanzen“, optional Statuszeile (z. B. „OK“/
   „Problem“).
-- Zustandsfarbe: auffällig/Warnfarbe, sobald mindestens eine Pflanze ein
-  Problem meldet (Zustand `problem`), sonst neutral/grün – bzw.
+- Zustandsfarbe (Icon/Text): auffällig/Warnfarbe, sobald mindestens eine
+  Pflanze ein Problem meldet (Zustand `problem`), sonst neutral/grün – bzw.
   `plant_color`, falls gesetzt.
+- **Kachel-Hintergrund bei Problem:** Zusätzlich zur Icon-/Textfarbe wird
+  **nur die Pflanzen-Kachel selbst** (nicht die gesamte Karte) rot
+  hinterlegt, sobald mindestens eine Pflanze ein Problem meldet. Die Farbe
+  dieses Problem-Hintergrunds ist über ein eigenes, zusätzliches Farbfeld
+  `plant_problem_color` einstellbar (Standard: Warnfarbe/Rot aus dem Theme).
+  Ohne Problem bleibt der Kachel-Hintergrund wie bei den übrigen Kacheln
+  (kein farbiger Hintergrund).
 - Tipp folgt dem allgemeinen Tap-Prinzip (eine Pflanze → Detaildialog;
   mehrere → In-Card-Auswahlliste).
 - In der Auswahlliste (siehe „Auswahllisten (In-Card-Overlay)“) zeigt jede

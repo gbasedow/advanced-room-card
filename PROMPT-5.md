@@ -62,6 +62,33 @@ mehr ein natives Popup) – inhaltlich identisch zur Liste, die bei
 `*_tap_action: list` ohnehin schon per einfachem Tipp erscheint, hier eben
 zusätzlich zum Toggle-Tipp statt an dessen Stelle.
 
+### 5. Farben: Fenster nur im Zustand „offen“, neuer Problem-Hintergrund bei Pflanzen
+- **`window_color`:** Gilt künftig **nur noch für den Zustand „offen“**
+  (mindestens ein Fenster offen). Der Zustand „alle geschlossen“ bleibt
+  immer bei der neutralen/grünlichen Standardfarbe, unabhängig von
+  `window_color`. Bisher ersetzte `window_color` beide Zustandsfarben –
+  das ändert sich jetzt.
+- **Neues Feld `plant_problem_color`:** Zusätzlich zur bestehenden Icon-/
+  Textfarbe (`plant_color`) wird jetzt bei mindestens einer Pflanze im
+  Zustand `problem` **der Hintergrund der Pflanzen-Kachel selbst** (nicht
+  die gesamte Karte) rot hinterlegt. Die Farbe dieses Hintergrunds ist
+  über das neue Config-Feld `plant_problem_color` einstellbar (Farbwähler
+  im Editor, Standard: Warnfarbe/Rot aus dem Theme). Ohne Problem bleibt
+  der Kachel-Hintergrund neutral wie bei den anderen Kacheln.
+- Editor: neuer Farbwähler für `plant_problem_color` im Abschnitt „Farben“,
+  analog zu den bestehenden Farbfeldern.
+
+### 6. Editor: Label-Feld umbenennen
+Das Editor-Feld für `label` heißt künftig **„Label für ausgeschlossene
+Entitäten“** (statt nur „Label“), mit kurzem Hinweistext, dass so markierte
+Entitäten des Bereichs von der automatischen Ermittlung ausgeschlossen
+werden (wirkt wie bisher nicht auf manuell gesetzte Entitäten-Listen).
+
+### 7. Raumname im Kopfbereich etwas größer
+Der Bereichs-/Raumname im Kopfbereich (neben dem großen Icon) wird in fest
+etwas größerer Schrift dargestellt als bisher – keine neue Einstellung
+dafür, einfach ein größerer, fest codierter Wert in den Styles.
+
 ### Nicht umsetzen
 Ein Auf-/Zuklappen der Karte (collapsible) war zwischenzeitlich im
 Gespräch, wurde vom Nutzer aber wieder verworfen – **nicht** umsetzen,
