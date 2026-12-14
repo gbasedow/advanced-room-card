@@ -44,6 +44,14 @@ eines nativen Dialogs/Popups wird ein eigenes, in der Karte gerendertes
 Overlay-Element benötigt (z. B. als zusätzlicher Zustand/eigenes
 Lit-Template, das bedingt über den normalen Karteninhalt gelegt wird).
 
+### 3. Pflanzenliste: Bodenfeuchtigkeit statt nur „OK“/„Problem“
+In der In-Card-Auswahlliste der Pflanzen (siehe Punkt 2) zeigt jede Zeile
+statt eines reinen Status-Texts die **aktuelle Bodenfeuchtigkeit** der
+jeweiligen Pflanze in Prozent (Attribut `moisture` der `plant.*`-Entität).
+Ist der Wert nicht verfügbar, ersatzweise weiter „OK“/„Problem“ anzeigen.
+Die Kachel selbst (Status in der Kachel-Zeile, nicht die Liste) bleibt wie
+bisher bei „OK“/„Problem“.
+
 ### Nicht umsetzen
 Ein Auf-/Zuklappen der Karte (collapsible) war zwischenzeitlich im
 Gespräch, wurde vom Nutzer aber wieder verworfen – **nicht** umsetzen,
@@ -58,7 +66,8 @@ kein entsprechendes Config-Feld einbauen.
   Panel, Listenzeilen, Sammel-Buttons) sowie angepasste, kompaktere
   Kachel-Styles (kleinere Schrift/Icons).
 - `src/data.ts` – ggf. Hilfsfunktionen für Toggle-Aktionen einzelner
-  Entitäten in der Liste (Licht/Rollladen).
+  Entitäten in der Liste (Licht/Rollladen); Auslesen des `moisture`-
+  Attributs für die Pflanzenliste.
 - `src/localize.ts` – neue Strings (de/en): „Alle an“, „Alles aus“, „Alle
   auf“, „Alle zu“, „Antippen schaltet einzeln.“
 - `README.md` – Screenshot-Beschreibung ggf. aktualisieren.

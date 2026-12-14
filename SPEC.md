@@ -219,9 +219,11 @@ eingeblendet wird:
   auf die abgedunkelte Karte außerhalb des Panels getippt wird, oder erneut
   auf den auslösenden Chip/die Kachel.
 - **Eine Zeile pro Entität:** Icon, Name, aktueller Zustand/Wert (z. B.
-  „20°“ bei Thermostaten, Wattzahl bei Leistungssensoren), sowie ein
-  eigener **Info-Button** (ⓘ) am Zeilenende, der den normalen
-  Home-Assistant-Detaildialog (more-info) dieser einzelnen Entität öffnet.
+  „20°“ bei Thermostaten, Wattzahl bei Leistungssensoren, aktuelle
+  Bodenfeuchtigkeit in Prozent bei Pflanzen statt nur „OK“/„Problem“ –
+  siehe Abschnitt „Pflanzen“), sowie ein eigener **Info-Button** (ⓘ) am
+  Zeilenende, der den normalen Home-Assistant-Detaildialog (more-info)
+  dieser einzelnen Entität öffnet.
 - **Tippen auf die Zeile selbst** (außerhalb des Info-Buttons):
   - Bei **schaltbaren** Gruppen (Licht, Rollladen) schaltet dies die
     einzelne Entität um (toggle) – Hinweistext unten im Panel: „Antippen
@@ -388,7 +390,12 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   Problem meldet (Zustand `problem`), sonst neutral/grün – bzw.
   `plant_color`, falls gesetzt.
 - Tipp folgt dem allgemeinen Tap-Prinzip (eine Pflanze → Detaildialog;
-  mehrere → Auswahlliste).
+  mehrere → In-Card-Auswahlliste).
+- In der Auswahlliste (siehe „Auswahllisten (In-Card-Overlay)“) zeigt jede
+  Zeile statt eines reinen „OK“/„Problem“-Texts die **aktuelle
+  Bodenfeuchtigkeit** der Pflanze in Prozent (Attribut `moisture` der
+  `plant.*`-Entität); ist der Wert nicht verfügbar, ersatzweise weiter
+  „OK“/„Problem“.
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `plant_entities`.
 
