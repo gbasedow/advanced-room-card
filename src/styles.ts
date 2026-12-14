@@ -56,22 +56,24 @@ export const cardStyles = css`
     --mdc-icon-size: 28px;
   }
 
-  .status {
+  /* ------------------------------------------------ chips and tiles */
+
+  .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .status-item {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-width: 44px;
-    height: 44px;
-    padding: 0 10px;
+  /* Equal-width tiles that wrap responsively. */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
+  }
+
+  .chip,
+  .tile {
     box-sizing: border-box;
-    border-radius: 22px;
     background: var(--arc-neutral-bg);
     color: var(--primary-text-color);
     cursor: pointer;
@@ -85,30 +87,36 @@ export const cardStyles = css`
     outline: none;
   }
 
-  .status-item ha-icon {
-    --mdc-icon-size: 24px;
+  .chip ha-icon,
+  .tile ha-icon {
     color: var(--arc-neutral-icon);
     transition: color 180ms ease-in-out;
   }
 
-  .status-item.tint ha-icon,
-  .status-item.active ha-icon {
+  .chip.tint ha-icon,
+  .chip.active ha-icon,
+  .tile.tint ha-icon,
+  .tile.active ha-icon {
     color: var(--item-color);
   }
 
-  .status-item.active {
+  .chip.active,
+  .tile.active {
     background: color-mix(in srgb, var(--item-color) 20%, transparent);
   }
 
-  .status-item:hover {
+  .chip:hover,
+  .tile:hover {
     filter: brightness(0.97);
   }
 
-  .status-item:active {
-    transform: scale(0.96);
+  .chip:active,
+  .tile:active {
+    transform: scale(0.97);
   }
 
-  .status-item:focus-visible,
+  .chip:focus-visible,
+  .tile:focus-visible,
   .scene:focus-visible,
   .dialog-item:focus-visible,
   .dialog-close:focus-visible {
@@ -116,10 +124,80 @@ export const cardStyles = css`
     outline-offset: 2px;
   }
 
-  .status-item .value {
-    font-size: var(--ha-font-size-m, 14px);
+  /* Chip row: small pills with pure measurement / status values. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    padding: 0 12px 0 8px;
+    border-radius: 16px;
+  }
+
+  .chip ha-icon {
+    --mdc-icon-size: 18px;
+  }
+
+  .chip .value {
+    font-size: var(--ha-font-size-s, 13px);
     font-weight: var(--ha-font-weight-medium, 500);
     white-space: nowrap;
+  }
+
+  /* Tile row: large tiles with icon, label and optional status line. */
+  .tile {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--ha-card-border-radius, 12px);
+  }
+
+  .tile-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--primary-text-color, #212121) 6%, transparent);
+  }
+
+  .tile.active .tile-icon,
+  .tile.tint .tile-icon {
+    background: color-mix(in srgb, var(--item-color) 20%, transparent);
+  }
+
+  .tile-icon ha-icon {
+    --mdc-icon-size: 22px;
+  }
+
+  .tile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tile-label,
+  .tile-status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tile-label {
+    font-size: var(--ha-font-size-m, 14px);
+    font-weight: var(--ha-font-weight-medium, 500);
+    line-height: var(--ha-line-height-condensed, 1.3);
+  }
+
+  .tile-status {
+    font-size: var(--ha-font-size-s, 12px);
+    color: var(--secondary-text-color);
+    line-height: var(--ha-line-height-condensed, 1.3);
   }
 
   .scenes {
@@ -208,6 +286,7 @@ export const cardStyles = css`
   }
 
   .dialog-content {
+    outline: none;
     display: flex;
     flex-direction: column;
     padding: 8px 0;

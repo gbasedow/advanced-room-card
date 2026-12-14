@@ -5,7 +5,14 @@ import type { AdvancedRoomCardConfig, HomeAssistant, TapMode } from "./types";
 
 const DEFAULT_TAP: TapMode = "toggle";
 
-const STRING_FIELDS = ["label", "name", "icon", "extra_button_name", "extra_button_icon"] as const;
+const STRING_FIELDS = [
+  "label",
+  "name",
+  "icon",
+  "heating_sensor",
+  "extra_button_name",
+  "extra_button_icon",
+] as const;
 const COLOR_FIELDS = [
   "icon_color",
   "background_color",
@@ -19,6 +26,7 @@ const SHOW_FIELDS = [
   "show_light",
   "show_temperature",
   "show_humidity",
+  "show_power",
   "show_climate",
   "show_window",
   "show_cover",
@@ -32,6 +40,7 @@ const ENTITY_FIELDS: Array<{ name: string; filter?: unknown }> = [
   { name: "light_entities", filter: [{ domain: "light" }, { domain: "switch" }] },
   { name: "temperature_entities", filter: { domain: "sensor", device_class: "temperature" } },
   { name: "humidity_entities", filter: { domain: "sensor", device_class: "humidity" } },
+  { name: "power_entities", filter: { domain: "sensor", device_class: "power" } },
   { name: "climate_entities", filter: { domain: "climate" } },
   { name: "window_entities", filter: { domain: "binary_sensor" } },
   { name: "cover_entities", filter: { domain: "cover" } },
@@ -127,6 +136,7 @@ export class AdvancedRoomCardEditor extends LitElement {
               { name: "background_color", selector: color },
             ],
           },
+          { name: "show_tile_status", selector: { boolean: {} } },
         ],
         { expanded: true },
       ),
@@ -160,6 +170,9 @@ export class AdvancedRoomCardEditor extends LitElement {
           selector: { entity: { multiple: true, ...(filter ? { filter } : {}) } },
         })),
       ),
+      section("editor.section.heating", "mdi:radiator", [
+        { name: "heating_sensor", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+      ]),
       section("editor.section.extra", "mdi:dots-horizontal-circle-outline", [
         { name: "extra_button_entities", selector: { entity: { multiple: true } } },
         { name: "extra_button_name", selector: { text: {} } },
@@ -190,6 +203,7 @@ export class AdvancedRoomCardEditor extends LitElement {
       light_tap_action: DEFAULT_TAP,
       cover_tap_action: DEFAULT_TAP,
       ...Object.fromEntries(SHOW_FIELDS.map((f) => [f, true])),
+      show_tile_status: true,
       ...this._config,
     };
     return html`
@@ -221,7 +235,7 @@ export class AdvancedRoomCardEditor extends LitElement {
     for (const field of COLOR_FIELDS) {
       if (computeCssColor(config[field]) === undefined) delete config[field];
     }
-    for (const field of SHOW_FIELDS) {
+    for (const field of [...SHOW_FIELDS, "show_tile_status"]) {
       if (config[field] === true && !(field in original)) delete config[field];
       if (config[field] === undefined || config[field] === null) delete config[field];
     }

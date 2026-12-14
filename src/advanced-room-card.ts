@@ -16,7 +16,9 @@ import {
   isAvailable,
   manualList,
   resolveRoom,
+  heatingSensorAllows,
   summarizeSensors,
+  sumPower,
   type RoomEntities,
 } from "./data";
 import { Gesture } from "./gesture";
@@ -30,7 +32,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.2.0";
+const CARD_VERSION = "1.3.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -39,6 +41,7 @@ type ElementKey =
   | "light"
   | "temperature"
   | "humidity"
+  | "power"
   | "climate"
   | "window"
   | "cover"
@@ -49,6 +52,7 @@ const SHOW_KEYS = [
   "show_light",
   "show_temperature",
   "show_humidity",
+  "show_power",
   "show_climate",
   "show_window",
   "show_cover",
@@ -60,6 +64,10 @@ const LIST_KEYS = [...Object.values(OVERRIDE_KEYS), "extra_button_entities"] as 
 
 interface StatusItem {
   key: ElementKey;
+  /** Small pill in the chip row or large tile in the tile row. */
+  kind: "chip" | "tile";
+  /** Status line of a tile (only shown with show_tile_status). */
+  status?: string;
   icon: string;
   /** CSS colour expression used for "tint" / "active". */
   color?: string;
@@ -159,6 +167,12 @@ export class AdvancedRoomCard extends LitElement {
     if (config.area !== undefined && typeof config.area !== "string") {
       throw new Error("area must be an area ID (string)");
     }
+    if (config.show_tile_status !== undefined && typeof config.show_tile_status !== "boolean") {
+      throw new Error("show_tile_status must be true or false");
+    }
+    if (config.heating_sensor !== undefined && typeof config.heating_sensor !== "string") {
+      throw new Error("heating_sensor must be an entity ID");
+    }
     for (const key of SHOW_KEYS) {
       if (config[key] !== undefined && typeof config[key] !== "boolean") {
         throw new Error(`${key} must be true or false`);
@@ -180,9 +194,11 @@ export class AdvancedRoomCard extends LitElement {
   public getCardSize(): number {
     if (!this.hass || !this._config?.area) return 3;
     const room = this._room();
-    const hasStatus = this._statusItems(room).length > 0;
+    const hasChips = this._chips(room).length > 0;
+    const hasTiles = this._tiles(room).length > 0;
     const hasScenes = this._shown("show_scenes") && room.scenes.length > 0;
-    return 1 + (hasStatus ? 1 : 0) + (hasScenes ? 1 : 0);
+    // Header and tiles take about two rows of 50 px, chips and scenes one.
+    return 2 + (hasChips ? 1 : 0) + (hasTiles ? 2 : 0) + (hasScenes ? 1 : 0);
   }
 
   /**
@@ -269,6 +285,7 @@ export class AdvancedRoomCard extends LitElement {
     const area = hass.areas?.[config.area];
     if (area?.temperature_entity_id) tracked.add(area.temperature_entity_id);
     if (area?.humidity_entity_id) tracked.add(area.humidity_entity_id);
+    if (config.heating_sensor?.trim()) tracked.add(config.heating_sensor.trim());
     const list = [...tracked];
     this._trackedMemo = { ids, areas: hass.areas, config, tracked: list };
     return list;
@@ -391,46 +408,143 @@ export class AdvancedRoomCard extends LitElement {
     return computeCssColor(this._config?.[key]);
   }
 
-  /** Tap for temperature / humidity: one entity → details, several → list. */
-  private _sensorItem(
-    key: "temperature" | "humidity",
-    value: string,
-    extra: Partial<StatusItem>,
-  ): StatusItem {
-    const tap = () => this._detailOrList(this._room()[key], key);
-    return {
-      key,
-      icon: key === "temperature" ? "mdi:thermometer" : "mdi:water-percent",
-      emphasis: "none",
-      label: localize(this.hass, key),
-      stateText: value,
-      value,
-      holdEnabled: false,
-      onTap: tap,
-      onHold: tap,
-      ...extra,
-    };
+  /** Selection-list tap for sensor chips: one entity → details, several → list. */
+  private _sensorTap(key: "temperature" | "humidity" | "power"): () => void {
+    return () => this._detailOrList(this._room()[key], key);
   }
 
-  private _statusItems(room: RoomEntities): StatusItem[] {
+  /** "2/3 an" for groups with several entities, else the single-state text. */
+  private _countText(active: number, total: number, single: string, countKey: StringKey): string {
+    if (total > 1 && active > 0) {
+      return localize(this.hass, countKey)
+        .replace("{n}", String(active))
+        .replace("{total}", String(total));
+    }
+    return single;
+  }
+
+  /**
+   * Chip row: pure measurement / status values in fixed order –
+   * temperature, humidity, power, windows.
+   */
+  private _chips(room: RoomEntities): StatusItem[] {
+    const hass = this.hass!;
+    const items: StatusItem[] = [];
+    const t = (key: StringKey) => localize(hass, key);
+
+    // Temperature – area sensor or temperature_entities (mean).
+    if (this._shown("show_temperature") && room.temperature.length) {
+      const summary = summarizeSensors(hass, room.temperature);
+      const heating = anyClimateHeating(hass, room.climates);
+      const unit = summary.unit ?? hass.config?.unit_system?.temperature ?? "°C";
+      const value = summary.value !== undefined ? `${this._formatNumber(summary.value, 1)} ${unit}` : "–";
+      items.push({
+        key: "temperature",
+        kind: "chip",
+        icon: "mdi:thermometer",
+        color: COLORS.heating,
+        emphasis: heating ? "active" : "none",
+        label: t("temperature"),
+        stateText: heating ? `${value} · ${t("heating")}` : value,
+        value,
+        holdEnabled: false,
+        onTap: this._sensorTap("temperature"),
+        onHold: this._sensorTap("temperature"),
+      });
+    }
+
+    // Humidity – area sensor or humidity_entities (mean), neutral.
+    if (this._shown("show_humidity") && room.humidity.length) {
+      const summary = summarizeSensors(hass, room.humidity);
+      const value = summary.value !== undefined ? `${this._formatNumber(summary.value, 0)} %` : "–";
+      items.push({
+        key: "humidity",
+        kind: "chip",
+        icon: "mdi:water-percent",
+        emphasis: "none",
+        label: t("humidity"),
+        stateText: value,
+        value,
+        holdEnabled: false,
+        onTap: this._sensorTap("humidity"),
+        onHold: this._sensorTap("humidity"),
+      });
+    }
+
+    // Power – sum in watt of all power sensors (auto or power_entities), neutral.
+    if (this._shown("show_power") && room.power.length) {
+      const { watts } = sumPower(hass, room.power);
+      const value = watts !== undefined ? `${this._formatNumber(watts, 0)} W` : "–";
+      items.push({
+        key: "power",
+        kind: "chip",
+        icon: "mdi:flash",
+        emphasis: "none",
+        label: t("power"),
+        stateText: value,
+        value,
+        holdEnabled: false,
+        onTap: this._sensorTap("power"),
+        onHold: this._sensorTap("power"),
+      });
+    }
+
+    // Windows – overall status only.
+    if (this._shown("show_window") && room.windows.length) {
+      const openCount = room.windows.filter((id) => anyWindowOpen(hass, [id])).length;
+      const open = openCount > 0;
+      const custom = this._color("window_color");
+      const value = this._countText(
+        openCount,
+        room.windows.length,
+        t(open ? "state_open" : "state_closed"),
+        "count_open",
+      );
+      items.push({
+        key: "window",
+        kind: "chip",
+        icon: open ? "mdi:window-open-variant" : "mdi:window-closed-variant",
+        // window_color replaces both state colours with one fixed colour.
+        color: custom ?? COLORS.windowOpen,
+        emphasis: open ? "active" : custom ? "tint" : "none",
+        label: t("window"),
+        stateText: t(open ? "windows_open" : "windows_closed"),
+        value,
+        holdEnabled: false,
+        onTap: () => this._detailOrList(this._room().windows, "window"),
+        onHold: () => this._detailOrList(this._room().windows, "window"),
+      });
+    }
+
+    return items;
+  }
+
+  /**
+   * Tile row: everything that is operated or opens a list, fixed order –
+   * light, thermostat, cover, plants, "more entities".
+   */
+  private _tiles(room: RoomEntities): StatusItem[] {
     const hass = this.hass!;
     const config = this._config!;
     const items: StatusItem[] = [];
     const t = (key: StringKey) => localize(hass, key);
     const tempUnit = hass.config?.unit_system?.temperature ?? "°C";
 
-    // 1. Light
+    // Light
     if (this._shown("show_light") && room.lights.length) {
-      const on = anyLightOn(hass, room.lights);
+      const onCount = room.lights.filter((id) => hass.states[id]?.state === "on").length;
+      const on = onCount > 0;
       const toggle = (config.light_tap_action ?? "toggle") === "toggle";
       items.push({
         key: "light",
+        kind: "tile",
         icon: on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline",
         // light_color replaces the "on" colour; "off" stays neutral (SPEC.md).
         color: this._color("light_color") ?? COLORS.light,
         emphasis: on ? "active" : "none",
         label: t("light"),
         stateText: t(on ? "lights_on" : "lights_off"),
+        status: this._countText(onCount, room.lights.length, t(on ? "state_on" : "state_off"), "count_on"),
         holdEnabled: toggle,
         onTap: () =>
           toggle ? this._toggleLights(this._room()) : this._detailOrList(this._room().lights, "light"),
@@ -438,33 +552,13 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 2. Temperature – area sensor or temperature_entities (mean).
-    if (this._shown("show_temperature") && room.temperature.length) {
-      const summary = summarizeSensors(hass, room.temperature);
-      const heating = anyClimateHeating(hass, room.climates);
-      const value =
-        summary.value !== undefined
-          ? `${this._formatNumber(summary.value, 1)} ${summary.unit ?? tempUnit}`
-          : "–";
-      items.push(
-        this._sensorItem("temperature", value, {
-          icon: heating ? "mdi:radiator" : "mdi:thermometer",
-          color: COLORS.heating,
-          emphasis: heating ? "active" : "none",
-          stateText: heating ? `${value} · ${t("heating")}` : value,
-        }),
-      );
-    }
-
-    // 3. Humidity – area sensor or humidity_entities (mean), neutral.
-    if (this._shown("show_humidity") && room.humidity.length) {
-      const summary = summarizeSensors(hass, room.humidity);
-      const value = summary.value !== undefined ? `${this._formatNumber(summary.value, 0)} %` : "–";
-      items.push(this._sensorItem("humidity", value, {}));
-    }
-
-    // 4. Thermostats – target temperature, orange while heating.
-    if (this._shown("show_climate") && room.climates.length) {
+    // Thermostat – fixed radiator icon; visible only while heating_sensor
+    // (if configured) is "on".
+    if (
+      this._shown("show_climate") &&
+      heatingSensorAllows(hass, config.heating_sensor) &&
+      room.climates.length
+    ) {
       const heating = anyClimateHeating(hass, room.climates);
       const target = climateTarget(hass, room.climates);
       let value: string | undefined;
@@ -474,52 +568,42 @@ export class AdvancedRoomCard extends LitElement {
         value = `${this._formatNumber(target.low, 1)}–${this._formatNumber(target.high, 1)} ${tempUnit}`;
       }
       const custom = this._color("climate_color");
-      const stateText = [value, t(heating ? "heating" : "not_heating")].filter(Boolean).join(" · ");
       items.push({
         key: "climate",
-        icon: "mdi:thermostat",
+        kind: "tile",
+        icon: "mdi:radiator",
         // climate_color is a fixed colour and replaces the heating highlight.
         color: custom ?? COLORS.heating,
         emphasis: heating ? "active" : custom ? "tint" : "none",
-        label: t("climate"),
-        stateText,
-        value,
+        label: t("tile_climate"),
+        stateText: [value, t(heating ? "heating" : "not_heating")].filter(Boolean).join(" · "),
+        status: value,
         holdEnabled: false,
         onTap: () => this._detailOrList(this._room().climates, "climate"),
         onHold: () => this._detailOrList(this._room().climates, "climate"),
       });
     }
 
-    // 5. Windows
-    if (this._shown("show_window") && room.windows.length) {
-      const open = anyWindowOpen(hass, room.windows);
-      const custom = this._color("window_color");
-      items.push({
-        key: "window",
-        icon: open ? "mdi:window-open-variant" : "mdi:window-closed-variant",
-        // window_color replaces both state colours with one fixed colour.
-        color: custom ?? COLORS.windowOpen,
-        emphasis: open ? "active" : custom ? "tint" : "none",
-        label: t("window"),
-        stateText: t(open ? "windows_open" : "windows_closed"),
-        holdEnabled: false,
-        onTap: () => this._detailOrList(this._room().windows, "window"),
-        onHold: () => this._detailOrList(this._room().windows, "window"),
-      });
-    }
-
-    // 6. Covers
+    // Covers
     if (this._shown("show_cover") && room.covers.length) {
-      const open = anyCoverOpen(hass, room.covers);
+      const openCount = room.covers.filter((id) => anyCoverOpen(hass, [id])).length;
+      const open = openCount > 0;
       const toggle = (config.cover_tap_action ?? "toggle") === "toggle";
       items.push({
         key: "cover",
+        kind: "tile",
         icon: open ? "mdi:window-shutter-open" : "mdi:window-shutter",
         // cover_color replaces the "open" blue; closed stays neutral like the light.
         color: this._color("cover_color") ?? COLORS.coverOpen,
         emphasis: open ? "active" : "none",
-        label: t("cover"),
+        label: t("tile_cover"),
         stateText: t(open ? "covers_open" : "covers_closed"),
+        status: this._countText(
+          openCount,
+          room.covers.length,
+          t(open ? "state_open" : "state_closed"),
+          "count_open",
+        ),
         holdEnabled: toggle,
         onTap: () =>
           toggle ? this._toggleCovers(this._room()) : this._detailOrList(this._room().covers, "cover"),
@@ -527,30 +611,39 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // 7. Scenes are rendered in their own row. 8. Plants
+    // Plants
     if (this._shown("show_plants") && room.plants.length) {
-      const problem = anyPlantProblem(hass, room.plants);
+      const problemCount = room.plants.filter((id) => anyPlantProblem(hass, [id])).length;
+      const problem = problemCount > 0;
       const custom = this._color("plant_color");
       items.push({
         key: "plant",
+        kind: "tile",
         icon: problem ? "mdi:flower-outline" : "mdi:flower",
         // plant_color replaces green and the warning colour.
         color: custom ?? (problem ? COLORS.plantProblem : COLORS.plantOk),
         emphasis: problem ? "active" : "tint",
         label: t("plant"),
         stateText: t(problem ? "plants_problem" : "plants_ok"),
+        status: this._countText(
+          problemCount,
+          room.plants.length,
+          t(problem ? "state_problem" : "state_ok"),
+          "count_problem",
+        ),
         holdEnabled: false,
         onTap: () => this._detailOrList(this._room().plants, "plant"),
         onHold: () => this._detailOrList(this._room().plants, "plant"),
       });
     }
 
-    // 9. "More entities" button – always a selection list.
+    // "More entities" – always a selection list, no status line.
     if (room.extra.length) {
       const name = config.extra_button_name?.trim() || t("extra_default");
       const open = () => this._openList(this._room().extra, name);
       items.push({
         key: "extra",
+        kind: "tile",
         icon: config.extra_button_icon?.trim() || DEFAULT_EXTRA_ICON,
         emphasis: "none",
         label: name,
@@ -575,12 +668,27 @@ export class AdvancedRoomCard extends LitElement {
     return gesture;
   }
 
-  private _renderStatusItem(item: StatusItem): TemplateResult {
+  private _renderItem(item: StatusItem, showStatus: boolean): TemplateResult {
     const g = this._gesture(item);
     const title = `${item.label}: ${item.stateText}`;
+    const content =
+      item.kind === "chip"
+        ? html`
+            <ha-icon .icon=${item.icon}></ha-icon>
+            ${item.value ? html`<span class="value">${item.value}</span>` : nothing}
+          `
+        : html`
+            <div class="tile-icon"><ha-icon .icon=${item.icon}></ha-icon></div>
+            <div class="tile-text">
+              <span class="tile-label">${item.label}</span>
+              ${showStatus && item.status
+                ? html`<span class="tile-status">${item.status}</span>`
+                : nothing}
+            </div>
+          `;
     return html`
       <div
-        class="status-item ${item.emphasis} ${item.key}"
+        class="${item.kind} ${item.emphasis} ${item.key}"
         style=${item.color ? `--item-color: ${item.color}` : ""}
         role="button"
         tabindex="0"
@@ -595,8 +703,7 @@ export class AdvancedRoomCard extends LitElement {
         @click=${g.click}
         @keydown=${g.keyDown}
       >
-        <ha-icon .icon=${item.icon}></ha-icon>
-        ${item.value ? html`<span class="value">${item.value}</span>` : nothing}
+        ${content}
       </div>
     `;
   }
@@ -639,7 +746,7 @@ export class AdvancedRoomCard extends LitElement {
         @cancel=${this._onDialogClose}
         @click=${this._onDialogClick}
       >
-        <div class="dialog-content">
+        <div class="dialog-content" tabindex="-1" autofocus>
           <div class="dialog-header">
             <span class="dialog-title">${this._dialog.title}</span>
             <button class="dialog-close" title=${localize(hass, "close")} @click=${this._closeDialog}>
@@ -649,8 +756,12 @@ export class AdvancedRoomCard extends LitElement {
           <ul class="dialog-list" aria-label=${localize(hass, "choose")}>
             ${this._dialog.entityIds.map((id) => {
               const stateObj = hass.states[id];
+              // Name and current value (incl. unit) of every entry – SPEC.md
+              // requires this explicitly for the power list.
+              const unit = stateObj?.attributes.unit_of_measurement;
               const stateText = stateObj
-                ? (hass.formatEntityState?.(stateObj) ?? stateObj.state)
+                ? (hass.formatEntityState?.(stateObj) ??
+                  (unit && isAvailable(stateObj) ? `${stateObj.state} ${unit}` : stateObj.state))
                 : "";
               return html`
                 <li>
@@ -719,7 +830,9 @@ export class AdvancedRoomCard extends LitElement {
     }
 
     const room = this._room();
-    const items = this._statusItems(room);
+    const chips = this._chips(room);
+    const tiles = this._tiles(room);
+    const showStatus = config.show_tile_status !== false;
     const title = config.name?.trim() || area.name;
     // Icon fallback chain: config.icon → area.icon → no icon.
     const icon = config.icon?.trim() || area.icon || undefined;
@@ -735,8 +848,11 @@ export class AdvancedRoomCard extends LitElement {
             : nothing}
           <span class="name">${title}</span>
         </div>
-        ${items.length
-          ? html`<div class="status">${items.map((item) => this._renderStatusItem(item))}</div>`
+        ${chips.length
+          ? html`<div class="chips">${chips.map((item) => this._renderItem(item, showStatus))}</div>`
+          : nothing}
+        ${tiles.length
+          ? html`<div class="tiles">${tiles.map((item) => this._renderItem(item, showStatus))}</div>`
           : nothing}
         ${this._shown("show_scenes") ? this._renderScenes(room.scenes) : nothing}
       </ha-card>
@@ -755,7 +871,7 @@ if (!window.customCards.some((c) => c.type === CARD_TYPE)) {
     type: CARD_TYPE,
     name: "Advanced Room Card",
     description:
-      "Room tile that fills itself from an area: light, temperature, humidity, thermostats, windows, covers, scenes and plants.",
+      "Room tile that fills itself from an area: temperature, humidity, power, windows, light, thermostat, covers, plants and scenes.",
     preview: true,
     documentationURL: "https://github.com/gbasedow/advanced-room-card",
   });

@@ -11,6 +11,7 @@ export interface RoomEntities {
   lights: string[];
   temperature: string[];
   humidity: string[];
+  power: string[];
   climates: string[];
   windows: string[];
   covers: string[];
@@ -23,6 +24,7 @@ export const emptyRoom = (): RoomEntities => ({
   lights: [],
   temperature: [],
   humidity: [],
+  power: [],
   climates: [],
   windows: [],
   covers: [],
@@ -36,6 +38,7 @@ export const OVERRIDE_KEYS = {
   light: "light_entities",
   temperature: "temperature_entities",
   humidity: "humidity_entities",
+  power: "power_entities",
   climate: "climate_entities",
   window: "window_entities",
   cover: "cover_entities",
@@ -121,9 +124,10 @@ const sortByName = (hass: HomeAssistant, list: string[]): string[] => {
 export function groupAreaEntities(
   hass: HomeAssistant,
   entityIds: string[],
-): Pick<RoomEntities, "lights" | "climates" | "windows" | "covers" | "scenes" | "plants"> {
+): Pick<RoomEntities, "lights" | "power" | "climates" | "windows" | "covers" | "scenes" | "plants"> {
   const groups = {
     lights: [] as string[],
+    power: [] as string[],
     climates: [] as string[],
     windows: [] as string[],
     covers: [] as string[],
@@ -141,6 +145,9 @@ export function groupAreaEntities(
         break;
       case "climate":
         groups.climates.push(entityId);
+        break;
+      case "sensor":
+        if (isPowerSensor(stateObj)) groups.power.push(entityId);
         break;
       case "binary_sensor":
         if (stateObj.attributes.device_class === "window") groups.windows.push(entityId);
@@ -194,6 +201,7 @@ export function resolveRoom(
     lights: manual("light") ?? auto.lights,
     temperature: manual("temperature") ?? areaSensor("temperature_entity_id"),
     humidity: manual("humidity") ?? areaSensor("humidity_entity_id"),
+    power: manual("power") ?? auto.power,
     climates: manual("climate") ?? auto.climates,
     windows: manual("window") ?? auto.windows,
     covers: manual("cover") ?? auto.covers,
@@ -202,6 +210,51 @@ export function resolveRoom(
     extra: manualList(config.extra_button_entities).filter((id) => !!hass.states[id]),
   };
 }
+
+/** Power units and their factor to watt. */
+const POWER_UNITS: Record<string, number> = { mW: 0.001, W: 1, kW: 1000, MW: 1_000_000 };
+
+/**
+ * Power sensor per SPEC.md: `device_class: power`, or – as a fallback for
+ * sensors without device class – unit "W".
+ */
+export const isPowerSensor = (stateObj: HassEntity): boolean =>
+  stateObj.attributes.device_class === "power" || stateObj.attributes.unit_of_measurement === "W";
+
+export interface PowerSummary {
+  /** Sum in watt; `undefined` if no sensor has a usable value. */
+  watts?: number;
+}
+
+/**
+ * Sum of all available power sensors in watt. Unavailable / non-numeric
+ * sensors are skipped. kW, MW and mW are converted; a sensor without a
+ * known unit is taken as watt.
+ */
+export function sumPower(hass: HomeAssistant, ids: string[]): PowerSummary {
+  let sum = 0;
+  let count = 0;
+  for (const id of ids) {
+    const stateObj = hass.states[id];
+    if (!isAvailable(stateObj)) continue;
+    const num = toNumber(stateObj.state);
+    if (num === undefined) continue;
+    const unit = stateObj.attributes.unit_of_measurement;
+    sum += num * (unit && unit in POWER_UNITS ? POWER_UNITS[unit] : 1);
+    count += 1;
+  }
+  return count ? { watts: sum } : {};
+}
+
+/**
+ * Thermostat visibility condition (SPEC.md): without `heating_sensor` the
+ * tile may be shown; with one, only while its state is exactly "on".
+ */
+export const heatingSensorAllows = (hass: HomeAssistant, heatingSensor?: string): boolean => {
+  const id = heatingSensor?.trim();
+  if (!id) return true;
+  return hass.states[id]?.state === "on";
+};
 
 const toNumber = (value: unknown): number | undefined => {
   if (value === null || value === undefined || value === "") return undefined;

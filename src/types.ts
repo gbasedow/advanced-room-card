@@ -88,6 +88,7 @@ export type GroupKey =
   | "light"
   | "temperature"
   | "humidity"
+  | "power"
   | "climate"
   | "window"
   | "cover"
@@ -111,10 +112,15 @@ export interface AdvancedRoomCardConfig {
   background_color?: ColorValue;
   light_tap_action?: TapMode;
   cover_tap_action?: TapMode;
+  /** Status line below icon + label in the large tiles (default true). */
+  show_tile_status?: boolean;
+  /** binary_sensor "Heizbetrieb": while "off" the thermostat tile is hidden. */
+  heating_sensor?: string;
 
   show_light?: boolean;
   show_temperature?: boolean;
   show_humidity?: boolean;
+  show_power?: boolean;
   show_climate?: boolean;
   show_window?: boolean;
   show_cover?: boolean;
@@ -125,6 +131,7 @@ export interface AdvancedRoomCardConfig {
   climate_entities?: string[];
   temperature_entities?: string[];
   humidity_entities?: string[];
+  power_entities?: string[];
   window_entities?: string[];
   cover_entities?: string[];
   scene_entities?: string[];
