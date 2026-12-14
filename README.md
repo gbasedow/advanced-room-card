@@ -2,8 +2,8 @@
 
 Eine Home-Assistant-Lovelace-Custom-Card im Raumkachel-Stil, die sich allein
 durch Angabe eines **Bereichs (Area)** automatisch mit den passenden
-Entitäten füllt: Licht, Temperatur, Luftfeuchtigkeit, Thermostate, Fenster,
-Rollläden, Szenen und Pflanzen. Jedes Element lässt sich zusätzlich manuell
+Entitäten füllt: Temperatur, Luftfeuchtigkeit, Leistung, Fenster, Licht,
+Thermostat, Rollläden, Pflanzen und Szenen. Jedes Element lässt sich zusätzlich manuell
 mit Entitäten belegen, ausblenden und individuell einfärben.
 
 ```yaml
@@ -15,33 +15,55 @@ Die vollständige Spezifikation steht in [`SPEC.md`](SPEC.md).
 
 ## Funktionen
 
-Im Kopf steht ein großes Icon auf einer runden, leicht eingefärbten Fläche
-(Primärfarbe des Themes bzw. `icon_color`) neben dem Bereichsnamen. Darunter
-folgen die Status-Symbole und, falls vorhanden, eine Zeile mit Szenen-Buttons.
+### Aufbau
 
-| Element | Quelle (ohne manuelle Liste) | Anzeige | Tipp |
-|---|---|---|---|
-| Licht | `light.*` | farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
-| Temperatur | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert (bei mehreren manuellen Sensoren Mittelwert); Orange, sobald ein Thermostat der Thermostat-Gruppe heizt | eine Quelle → Detaildialog, mehrere → Auswahl |
-| Luftfeuchtigkeit | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent (bei mehreren Mittelwert), neutral | eine Quelle → Detaildialog, mehrere → Auswahl |
-| Thermostate | `climate.*` | Solltemperatur; Orange, solange ein Thermostat heizt (`hvac_action: heating`) | Detail/Auswahl |
-| Fenster | `binary_sensor` mit `device_class: window` | Warnfarbe, sobald mindestens eines offen ist | Detail/Auswahl |
-| Rollladen | `cover.*` | Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
-| Szenen | `scene.*` | eigene Schaltflächen in einer zweiten Zeile | aktiviert die Szene (`scene.turn_on`) |
-| Pflanzen | `plant.*` | Warnfarbe bei Zustand `problem`, sonst grün | Detail/Auswahl |
-| Weitere Entitäten | nur `extra_button_entities` | frei wählbares Icon | immer Auswahlliste |
+Die Karte besteht aus vier Bereichen untereinander:
+
+1. **Kopf:** großes Icon auf einer runden, leicht eingefärbten Fläche
+   (Primärfarbe des Themes bzw. `icon_color`) neben dem Bereichsnamen. Keine
+   Untertitelzeile.
+2. **Chip-Zeile:** kleine Pills mit reinen Mess- und Statuswerten –
+   Temperatur, Luftfeuchtigkeit, Leistung, Fenster.
+3. **Kachel-Zeile:** gleich breite, große Kacheln mit Icon, Beschriftung und
+   (mit `show_tile_status`) einer Statuszeile – Licht, Thermostat,
+   Rollladen, Pflanzen, „Weitere Entitäten“.
+4. **Szenen-Zeile:** kleine Buttons ganz unten.
+
+Chips und Kacheln brechen bei schmaler Karte um. Beispiel für ein Büro: In
+der Chip-Zeile stehen „21,3 °C“, „48 %“, „650 W“ und „1/2 offen“, darunter
+die Kacheln „Licht – 2/3 an“, „Thermostat – 21,0 °C“, „Rollladen –
+Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-Buttons.
+
+### Elemente
+
+| Element | Darstellung | Quelle (ohne manuelle Liste) | Anzeige | Tipp |
+|---|---|---|---|---|
+| Temperatur | Chip | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert (bei mehreren manuellen Sensoren Mittelwert); Orange, sobald ein Thermostat der Thermostat-Gruppe heizt | eine Quelle → Detaildialog, mehrere → Auswahl |
+| Luftfeuchtigkeit | Chip | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent (bei mehreren Mittelwert), neutral | eine Quelle → Detaildialog, mehrere → Auswahl |
+| Leistung | Chip | alle `sensor.*` des Bereichs mit `device_class: power` (ersatzweise Einheit „W“), abzüglich Label-Filter | Summe in Watt, neutral | eine Quelle → Detaildialog, mehrere → Auswahl mit Name **und aktuellem Wert** |
+| Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe, sobald mindestens eines offen ist | Detail/Auswahl |
+| Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
+| Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, solange ein Thermostat heizt (`hvac_action: heating`) | Detail/Auswahl |
+| Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
+| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Warnfarbe bei Zustand `problem`, sonst grün | Detail/Auswahl |
+| Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Auswahlliste |
+| Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen | aktiviert die Szene (`scene.turn_on`) |
 
 **Detail/Auswahl** heißt: Bei genau einer Entität öffnet sich direkt deren
 Detaildialog (more-info), bei mehreren eine Auswahlliste, aus der man die
-gewünschte Entität öffnet.
+gewünschte Entität öffnet. Jede Auswahlliste zeigt Name und aktuellen
+Zustand bzw. Wert jedes Eintrags.
 
 Temperatur und Luftfeuchtigkeit nutzen ohne manuelle Liste den Sensor, der in
 Home Assistant unter **Einstellungen → Bereiche → (Bereich) → Bereich
-bearbeiten** hinterlegt ist. Ist dort keiner hinterlegt, fehlt das Element.
+bearbeiten** hinterlegt ist. Ist dort keiner hinterlegt, fehlt der Chip.
 
-Elemente ohne Entitäten werden weggelassen. Die Reihenfolge ist fest: Licht,
-Temperatur, Luftfeuchtigkeit, Thermostate, Fenster, Rollladen, Pflanzen,
-„Weitere Entitäten“ (Szenen in eigener Zeile).
+Die **Thermostat-Kachel** erscheint nur, wenn `show_climate` an ist, ein
+Thermostat vorhanden ist und – falls `heating_sensor` („Heizbetrieb“)
+gesetzt ist – dieser Sensor `on` meldet.
+
+Elemente ohne Entitäten werden weggelassen; die Reihenfolge innerhalb jeder
+Zeile ist fest.
 
 In einer Sections-Ansicht belegt die Karte standardmäßig die volle Breite
 (12 Spalten). Über eigene `grid_options` lässt sie sich verkleinern.
@@ -49,8 +71,8 @@ In einer Sections-Ansicht belegt die Karte standardmäßig die volle Breite
 ## Konfiguration
 
 Die Karte hat einen visuellen Editor mit den Abschnitten Grundeinstellungen,
-Elemente anzeigen, Tipp-Verhalten, Farben, Manuelle Entitäten und Weitere
-Entitäten – YAML ist nicht nötig.
+Elemente anzeigen, Tipp-Verhalten, Farben, Manuelle Entitäten,
+Thermostat-Bedingung und Weitere Entitäten – YAML ist nicht nötig.
 
 ### Grundeinstellungen
 
@@ -62,20 +84,23 @@ Entitäten – YAML ist nicht nötig.
 | `icon` | nein | Bereichs-Icon | Großes Icon neben dem Titel; leer → Icon des Bereichs, ist auch das leer → kein Icon |
 | `icon_color` | nein | Primärfarbe | Farbe des Kopf-Icons; die runde Fläche dahinter nutzt dieselbe Farbe stark abgeschwächt |
 | `background_color` | nein | Theme | Hintergrundfarbe der gesamten Karte |
+| `show_tile_status` | nein | `true` | Statuszeile in den Kacheln (z. B. „An“, „Geschlossen“, „2/3 an“, Solltemperatur); `false` → nur Icon + Beschriftung |
 | `light_tap_action` | nein | `toggle` | `toggle` oder `list` |
 | `cover_tap_action` | nein | `toggle` | `toggle` oder `list` |
+| `heating_sensor` | nein | – | Binärsensor „Heizbetrieb“; ist er nicht `on`, wird die Thermostat-Kachel ausgeblendet |
 
 ### Elemente ein-/ausblenden
 
-`show_light`, `show_temperature`, `show_humidity`, `show_climate`,
-`show_window`, `show_cover`, `show_scenes`, `show_plants` – jeweils
+`show_light`, `show_temperature`, `show_humidity`, `show_power`,
+`show_climate`, `show_window`, `show_cover`, `show_scenes`, `show_plants` –
+jeweils
 `true` (Standard) oder `false`. Bei `false` erscheint das Element nie, auch
 wenn Entitäten vorhanden sind.
 
 ### Manuelle Entitäten
 
 `light_entities`, `temperature_entities`, `humidity_entities`,
-`climate_entities`, `window_entities`, `cover_entities`, `scene_entities`,
+`power_entities`, `climate_entities`, `window_entities`, `cover_entities`, `scene_entities`,
 `plant_entities` – jeweils eine Liste von Entitäts-IDs. Eine nicht leere
 Liste **ersetzt die automatische Ermittlung dieses einen Elements
 vollständig** (bei Temperatur/Luftfeuchtigkeit den Sensor aus den
@@ -90,8 +115,8 @@ verwendet; der Label-Filter wirkt nicht auf sie. Entitäten ohne Zustand
 Theme-Farbnamen des Farbwählers im Editor (z. B. `red`, `amber`, `primary`
 → `var(--red-color)` usw.) sowie jede CSS-Farbe in YAML (z. B. `"#ff8800"`
 oder `rgb(255, 136, 0)`). Ohne Angabe gelten die zustandsabhängigen
-Theme-Farben. Temperatur, Luftfeuchtigkeit und Szenen haben keinen
-Farbwähler.
+Theme-Farben. Temperatur, Luftfeuchtigkeit, Leistung und Szenen haben
+keinen Farbwähler.
 
 ### Button „Weitere Entitäten“
 
@@ -112,6 +137,11 @@ icon_color: teal
 light_tap_action: toggle
 cover_tap_action: list
 show_plants: false
+show_tile_status: true
+heating_sensor: binary_sensor.heizperiode
+power_entities:
+  - sensor.buero_pc_leistung
+  - sensor.buero_monitor_leistung
 temperature_entities:
   - sensor.buero_temperatur_fenster
   - sensor.buero_temperatur_tuer
@@ -156,7 +186,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.2.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.3.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -197,13 +227,25 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   ergeben den Mittelwert der verfügbaren, numerischen Werte (Einheit des
   ersten). Ohne gültigen Wert zeigt das Element „–“. Temperatur hat eine
   Nachkommastelle, Luftfeuchtigkeit wird auf ganze Prozent gerundet.
-- **Heiz-Hervorhebung der Temperatur** nutzt die Thermostat-Gruppe (also
-  `climate_entities`, falls gesetzt). Sie gilt auch dann, wenn das
-  Thermostat-Element per `show_climate: false` ausgeblendet ist.
-- **Thermostate:** Angezeigt wird das Attribut `temperature`; im
+- **Heiz-Hervorhebung des Temperatur-Chips** nutzt die Thermostat-Gruppe
+  (also `climate_entities`, falls gesetzt). Sie gilt auch dann, wenn die
+  Thermostat-Kachel per `show_climate: false` oder `heating_sensor`
+  ausgeblendet ist. Der Temperatur-Chip zeigt immer das Thermometer-Icon.
+- **Thermostat-Kachel:** Statuszeile ist das Attribut `temperature`; im
   Heizen-und-Kühlen-Modus `target_temp_low`–`target_temp_high`. Bei mehreren
   Thermostaten wird der Wert nur gezeigt, wenn alle verfügbaren dieselbe
-  Solltemperatur haben; sonst nur das Symbol.
+  Solltemperatur haben; sonst nur Icon und Beschriftung.
+- **Heizbetrieb (`heating_sensor`):** Wie in SPEC.md beschrieben, erscheint
+  die Kachel nur bei Zustand genau `on`. Ein nicht verfügbarer oder nicht
+  existierender Sensor blendet die Kachel also ebenfalls aus.
+- **Leistung:** Werte in kW, MW oder mW werden in Watt umgerechnet; die Summe
+  wird auf ganze Watt gerundet. Nicht verfügbare oder nicht numerische
+  Sensoren werden ausgelassen; ohne einen einzigen gültigen Wert zeigt der
+  Chip „–“. Diagnose-Sensoren (`entity_category`) zählen wie alle
+  automatischen Entitäten nicht mit.
+- **Statuszeilen mit Zählern:** Bei mehreren Entitäten und mindestens einer
+  aktiven zeigen Licht, Rollladen, Pflanzen und der Fenster-Chip „x/y an“
+  bzw. „x/y offen“ / „x/y Problem“, sonst „Aus“, „Geschlossen“ bzw. „OK“.
 - **Eigene Farben:** `light_color` und `cover_color` ersetzen die Farbe des
   aktiven Zustands (Licht an, Rollladen offen); im inaktiven Zustand bleibt
   das Symbol neutral, damit der Status erkennbar bleibt (SPEC.md beschreibt
@@ -236,7 +278,8 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   kann, wird ein einfacher Tipp im `toggle`-Modus um ca. 250 ms verzögert
   ausgeführt. Mit Tastatur lösen Enter/Leertaste den Tipp sofort aus.
 - **Auswahlliste:** eigener modaler Dialog (natives `<dialog>`) mit Symbol,
-  Name und Zustand jeder Entität; automatisch ermittelte Entitäten sind nach
+  Name und aktuellem Zustand bzw. Wert jeder Entität (das gilt für alle
+  Listen, nicht nur für Leistung); automatisch ermittelte Entitäten sind nach
   Name sortiert, manuelle in der konfigurierten Reihenfolge.
 - **Szenen:** sortiert nach Name; Tap-Feedback nur kurz (Animation), keine
   dauerhafte Hervorhebung.
