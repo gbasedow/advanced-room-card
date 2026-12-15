@@ -299,10 +299,11 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   verfügbaren Werte. Ist die Entität (bzw. sind alle Entitäten) gerade nicht
   verfügbar, wird ein neutraler Platzhalterwert angezeigt (Chip bleibt
   sichtbar).
-- Farbe neutral; leichter Warnton/Orange, sobald mindestens ein Thermostat
-  der Thermostat-Gruppe aktiv heizt (`hvac_action: heating`) – diese
-  Hervorhebung bleibt unabhängig von der Temperaturquelle bestehen, sofern
-  Thermostate vorhanden sind.
+- Farbe immer neutral/grau – der Chip hat **keine** Zustands-Hervorhebung
+  mehr (weder bei aktivem Heizen noch bei `hvac_mode` ungleich `off`); diese
+  Hervorhebung ist vollständig auf die Thermostat-Kachel verlagert (siehe
+  dort). Der Temperatur-Chip zeigt unabhängig vom Thermostat-Zustand immer
+  nur den reinen Temperaturwert.
 - Tipp: siehe Hinweis zum Tap-Prinzip oben (direkt bei einer Quell-Entität,
   Auswahlliste bei mehreren über `temperature_entities`).
 
@@ -349,12 +350,12 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   `climate_entities`) vorhanden ist. Ist `heating_sensor` konfiguriert und
   dessen Zustand `off`, wird die Kachel immer ausgeblendet, unabhängig von
   vorhandenen Thermostaten.
-- Farbe neutral; färbt sich leicht orange, sobald mindestens ein Thermostat
-  der Gruppe **nicht ausgeschaltet** ist (`hvac_mode` ungleich `off` – unabhängig
-  davon, ob gerade aktiv geheizt wird oder nicht) – bzw. `climate_color`,
-  falls gesetzt (überschreibt dann auch diese Hervorhebung). Das reine
-  aktive Heizen (`hvac_action: heating`) ist für die Farbgebung **nicht**
-  mehr die Bedingung – maßgeblich ist ab sofort allein der `hvac_mode`.
+- Farbe neutral; färbt sich leicht orange, sobald mindestens eines der
+  dargestellten Thermostate **aktiv heizt** (`hvac_action: heating`) – bzw.
+  `climate_color`, falls gesetzt (überschreibt dann auch diese
+  Hervorhebung). Der reine `hvac_mode` (z. B. nur „nicht aus“, aber gerade
+  nicht aktiv heizend) ist für die Farbgebung **nicht** die Bedingung –
+  maßgeblich ist wieder allein `hvac_action: heating`.
 - Tipp folgt dem allgemeinen Tap-Prinzip: ein Thermostat → direkt dessen
   Detaildialog; mehrere → Auswahlliste der Thermostate.
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
