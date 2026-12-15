@@ -71,10 +71,14 @@ zusätzlich zum Toggle-Tipp statt an dessen Stelle.
 - **Neues Feld `plant_problem_color`:** Zusätzlich zur bestehenden Icon-/
   Textfarbe (`plant_color`) wird jetzt bei mindestens einer Pflanze im
   Zustand `problem` **der Hintergrund der Pflanzen-Kachel selbst** (nicht
-  die gesamte Karte) rot hinterlegt. Die Farbe dieses Hintergrunds ist
-  über das neue Config-Feld `plant_problem_color` einstellbar (Farbwähler
-  im Editor, Standard: Warnfarbe/Rot aus dem Theme). Ohne Problem bleibt
-  der Kachel-Hintergrund neutral wie bei den anderen Kacheln.
+  die gesamte Karte) farbig hinterlegt. Die Farbe ist über das neue
+  Config-Feld `plant_problem_color` einstellbar (Farbwähler im Editor).
+  **Wichtig für den Standardwert:** Ist nichts gesetzt, **keinen
+  hartcodierten Hex-Wert** verwenden, sondern eine Theme-CSS-Variable wie
+  `var(--error-color)` (mit sinnvollem Fallback), damit die Standardfarbe
+  automatisch zum jeweils aktiven Home-Assistant-Theme (hell/dunkel) passt.
+  Ohne Problem bleibt der Kachel-Hintergrund neutral wie bei den anderen
+  Kacheln.
 - Editor: neuer Farbwähler für `plant_problem_color` im Abschnitt „Farben“,
   analog zu den bestehenden Farbfeldern.
 

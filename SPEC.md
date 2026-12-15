@@ -88,7 +88,7 @@ Standardfarbe.
 | `window_color` | Fenster-Chip (ersetzt **nur** die Farbe für den Zustand „offen“; der Zustand „geschlossen“ bleibt immer neutral) |
 | `cover_color` | Rollladen-Kachel |
 | `plant_color` | Pflanzen-Kachel (Icon/Text) |
-| `plant_problem_color` | Pflanzen-Kachel – Hintergrundfarbe der Kachel bei mindestens einer Pflanze mit Problem (Standard: Warnfarbe/Rot aus dem Theme) |
+| `plant_problem_color` | Pflanzen-Kachel – Hintergrundfarbe der Kachel bei mindestens einer Pflanze mit Problem. Konfigurierbar über Farbwähler; Standard: keine feste Hex-Farbe, sondern eine passende Warnfarbe aus dem aktiven Home-Assistant-Theme (z. B. `--error-color`). |
 | `icon_color` | Kopf-Icon (siehe oben) |
 
 Temperatur-, Luftfeuchtigkeit- und Leistungs-Chip sowie Szenen-Buttons
@@ -406,9 +406,12 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   **nur die Pflanzen-Kachel selbst** (nicht die gesamte Karte) rot
   hinterlegt, sobald mindestens eine Pflanze ein Problem meldet. Die Farbe
   dieses Problem-Hintergrunds ist über ein eigenes, zusätzliches Farbfeld
-  `plant_problem_color` einstellbar (Standard: Warnfarbe/Rot aus dem Theme).
-  Ohne Problem bleibt der Kachel-Hintergrund wie bei den übrigen Kacheln
-  (kein farbiger Hintergrund).
+  `plant_problem_color` einstellbar; im Standard (nichts eingestellt) wird
+  **keine hartcodierte Farbe** verwendet, sondern eine passende Warnfarbe
+  aus dem aktiven Home-Assistant-Theme (z. B. `--error-color`), damit sie
+  sich automatisch an helles/dunkles Theme anpasst. Ohne Problem bleibt der
+  Kachel-Hintergrund wie bei den übrigen Kacheln (kein farbiger
+  Hintergrund).
 - Tipp folgt dem allgemeinen Tap-Prinzip (eine Pflanze → Detaildialog;
   mehrere → In-Card-Auswahlliste).
 - In der Auswahlliste (siehe „Auswahllisten (In-Card-Overlay)“) zeigt jede
