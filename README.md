@@ -40,12 +40,12 @@ Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-B
 
 | Element | Darstellung | Quelle (ohne manuelle Liste) | Anzeige | Tipp |
 |---|---|---|---|---|
-| Temperatur | Chip | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert (bei mehreren manuellen Sensoren Mittelwert); Orange, sobald ein Thermostat der Thermostat-Gruppe heizt | eine Quelle → Detaildialog, mehrere → Auswahl |
+| Temperatur | Chip | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert (bei mehreren manuellen Sensoren Mittelwert); immer neutral/grau, keine Heiz-Hervorhebung | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Luftfeuchtigkeit | Chip | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent (bei mehreren Mittelwert), neutral | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Leistung | Chip | alle `sensor.*` des Bereichs mit `device_class: power` (ersatzweise Einheit „W“), abzüglich Label-Filter | Summe in Watt, neutral | eine Quelle → Detaildialog, mehrere → Auswahl mit Name **und aktuellem Wert** |
 | Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe (bzw. `window_color`), sobald mindestens eines offen ist, geschlossen immer neutral | Detail/Auswahl |
 | Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
-| Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, sobald mindestens ein Thermostat nicht ausgeschaltet ist (`hvac_mode` ≠ `off`, egal ob es gerade heizt) | Detail/Auswahl |
+| Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, sobald mindestens ein Thermostat aktiv heizt (`hvac_action: heating`); der reine `hvac_mode` spielt keine Rolle | Detail/Auswahl |
 | Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
 | Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Kachelfläche **immer** farbig: alle OK → `plant_background_color` (Standard: Grün des Themes), bei Zustand `problem` → `plant_problem_color` (Standard: Fehlerfarbe des Themes) | eine Pflanze → Detaildialog des Bodenfeuchte-Sensors, mehrere → Liste mit Bodenfeuchte in % |
 | Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Liste |
@@ -221,7 +221,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.6.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.7.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -237,7 +237,7 @@ oder per card-mod überschreiben:
 | Variable | Verwendung |
 |---|---|
 | `--advanced-room-card-light-color` | Licht an |
-| `--advanced-room-card-heating-color` | Thermostat nicht aus / Temperatur-Chip beim Heizen |
+| `--advanced-room-card-heating-color` | Thermostat heizt |
 | `--advanced-room-card-window-open-color` | Fenster offen |
 | `--advanced-room-card-cover-open-color` | Rollladen offen |
 | `--advanced-room-card-plant-problem-color` | Pflanze mit Problem (Symbol) |
@@ -264,10 +264,10 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   ergeben den Mittelwert der verfügbaren, numerischen Werte (Einheit des
   ersten). Ohne gültigen Wert zeigt das Element „–“. Temperatur hat eine
   Nachkommastelle, Luftfeuchtigkeit wird auf ganze Prozent gerundet.
-- **Heiz-Hervorhebung des Temperatur-Chips** nutzt die Thermostat-Gruppe
-  (also `climate_entities`, falls gesetzt). Sie gilt auch dann, wenn die
-  Thermostat-Kachel per `show_climate: false` oder `heating_sensor`
-  ausgeblendet ist. Der Temperatur-Chip zeigt immer das Thermometer-Icon.
+- **Temperatur-Chip:** immer neutral mit Thermometer-Icon und reinem
+  Temperaturwert; die Heiz-Hervorhebung gibt es nur noch an der
+  Thermostat-Kachel. Ist diese ausgeblendet (`show_climate: false` oder
+  `heating_sensor`), ist aktives Heizen also nirgends farblich markiert.
 - **Thermostat-Kachel:** Statuszeile ist das Attribut `temperature`; im
   Heizen-und-Kühlen-Modus `target_temp_low`–`target_temp_high`. Bei mehreren
   Thermostaten wird der Wert nur gezeigt, wenn alle verfügbaren dieselbe
@@ -288,7 +288,7 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   das Symbol neutral, damit der Status erkennbar bleibt (SPEC.md beschreibt
   das ausdrücklich für Licht, Rollladen ist analog umgesetzt).
   `window_color` wirkt ebenso nur im Zustand „offen“. `climate_color` ist
-  eine feste Farbe (Symbol immer in dieser Farbe, bei nicht ausgeschaltetem
+  eine feste Farbe (Symbol immer in dieser Farbe, bei aktiv heizendem
   Thermostat zusätzlich eingefärbte Fläche). `plant_color` ersetzt Grün bzw. die Warnfarbe des
   Pflanzen-Symbols; die Kachelfläche steuern `plant_background_color` und
   `plant_problem_color`.
@@ -342,10 +342,11 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   `…moisture…`). Hat die Pflanze kein Gerät oder keinen solchen Sensor,
   öffnet der Tipp ersatzweise den Detaildialog der `plant.*`-Entität, und
   die Liste zeigt „OK“/„Problem“. Das gilt auch für `plant_entities`.
-- **Thermostat-Zeilen** in der Liste sind hervorgehoben, wenn das
-  Thermostat nicht aus ist (wie die Kachel). Der Temperatur-Chip bleibt
-  dagegen an aktives Heizen (`hvac_action: heating`) gebunden, wie in
-  SPEC.md beschrieben. Nicht verfügbare Thermostate zählen nicht als „an“.
+- **Thermostat-Zeilen** in der Liste sind wie die Kachel hervorgehoben,
+  solange das jeweilige Thermostat aktiv heizt (`hvac_action: heating`).
+  Der barrierefreie Statustext der Kachel nennt „Heizt“, sonst je nach
+  `hvac_mode` „An“ bzw. „Aus“ (nicht verfügbare Thermostate zählen als
+  „Aus“).
 - **Szenen:** sortiert nach Name; Tap-Feedback nur kurz (Animation), keine
   dauerhafte Hervorhebung. Eine noch nie ausgelöste Szene steht auf
   `unknown` – das ist ihr normaler Zustand, der Button bleibt bedienbar.

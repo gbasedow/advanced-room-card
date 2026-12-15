@@ -331,9 +331,9 @@ export function climateTarget(hass: HomeAssistant, ids: string[]): ClimateTarget
 }
 
 /**
- * Thermostat tile highlight (SPEC.md "Thermostat – Kachel"): true as soon as
- * one available thermostat of the group is not switched off. The state of a
- * `climate.*` entity is its `hvac_mode`; `hvac_action` is irrelevant here.
+ * True as soon as one available thermostat of the group is not switched off
+ * (the state of a `climate.*` entity is its `hvac_mode`). Only used for the
+ * accessible state text; the colour follows anyClimateHeating().
  */
 export const anyClimateActive = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => {
@@ -342,8 +342,8 @@ export const anyClimateActive = (hass: HomeAssistant, ids: string[]): boolean =>
   });
 
 /**
- * True as soon as one thermostat of the group reports `hvac_action: heating`
- * (still used for the temperature chip, SPEC.md "Temperatur").
+ * Thermostat tile highlight (SPEC.md "Thermostat – Kachel"): true as soon as
+ * one thermostat of the group reports `hvac_action: heating`.
  */
 export const anyClimateHeating = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => hass.states[id]?.attributes.hvac_action === "heating");
