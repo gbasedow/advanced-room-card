@@ -15,6 +15,7 @@ import {
   computeAreaEntityIds,
   entityName,
   isAvailable,
+  isSceneAvailable,
   manualList,
   resolveRoom,
   heatingSensorAllows,
@@ -34,7 +35,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.5.0";
+const CARD_VERSION = "1.6.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -118,7 +119,8 @@ const COLORS = {
   coverOpen: "var(--advanced-room-card-cover-open-color, var(--info-color, #039be5))",
   plantProblem: "var(--advanced-room-card-plant-problem-color, var(--error-color, #db4437))",
   plantOk: "var(--advanced-room-card-plant-ok-color, var(--success-color, #43a047))",
-  // Theme error colour (light/dark aware), no hard-coded hex value.
+  // Theme colours (light/dark aware), no hard-coded hex values.
+  plantBackground: "var(--advanced-room-card-plant-background, var(--success-color, var(--green-color)))",
   plantProblemBackground:
     "var(--advanced-room-card-plant-problem-background, var(--error-color, var(--red-color)))",
   headerIcon: "var(--advanced-room-card-icon-color, var(--primary-color))",
@@ -491,6 +493,7 @@ export class AdvancedRoomCard extends LitElement {
       | "window_color"
       | "cover_color"
       | "plant_color"
+      | "plant_background_color"
       | "plant_problem_color",
   ) {
     return computeCssColor(this._config?.[key]);
@@ -716,9 +719,13 @@ export class AdvancedRoomCard extends LitElement {
         // plant_color replaces green and the warning colour (icon / text).
         color: custom ?? (problem ? COLORS.plantProblem : COLORS.plantOk),
         emphasis: "tint",
-        // Problem: the tile itself gets a coloured background
-        // (plant_problem_color, default: theme error colour).
-        background: problem ? (this._color("plant_problem_color") ?? COLORS.plantProblemBackground) : undefined,
+        // The plant tile – as the only tile – always has a coloured
+        // background: plant_background_color (default: theme green) while
+        // all plants are OK, replaced by plant_problem_color (default: theme
+        // error colour) as soon as one plant reports a problem.
+        background: problem
+          ? (this._color("plant_problem_color") ?? COLORS.plantProblemBackground)
+          : (this._color("plant_background_color") ?? COLORS.plantBackground),
         label: t("plant"),
         stateText: t(problem ? "plants_problem" : "plants_ok"),
         status: this._countText(
@@ -824,7 +831,7 @@ export class AdvancedRoomCard extends LitElement {
             <button
               class="scene"
               title=${name}
-              ?disabled=${!isAvailable(stateObj)}
+              ?disabled=${!isSceneAvailable(stateObj)}
               @click=${(ev: Event) => this._activateScene(ev, id)}
             >
               <ha-icon .icon=${icon}></ha-icon>

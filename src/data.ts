@@ -6,6 +6,15 @@ export const UNAVAILABLE_STATES = new Set(["unavailable", "unknown"]);
 export const isAvailable = (stateObj: HassEntity | undefined): stateObj is HassEntity =>
   !!stateObj && !UNAVAILABLE_STATES.has(stateObj.state);
 
+/**
+ * Scene buttons only (SPEC.md "Szenen"): a scene's state is the timestamp of
+ * its last activation, so `unknown` is its normal state before the first
+ * activation. Only a missing entity or `unavailable` disables the button.
+ * Every other element keeps using isAvailable().
+ */
+export const isSceneAvailable = (stateObj: HassEntity | undefined): stateObj is HassEntity =>
+  !!stateObj && stateObj.state !== "unavailable";
+
 /** Entity IDs per card element, after automatic detection and overrides. */
 export interface RoomEntities {
   lights: string[];

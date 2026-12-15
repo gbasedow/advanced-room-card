@@ -164,7 +164,7 @@ export const cardStyles = css`
     border-radius: 10px;
   }
 
-  /* Plant problem: coloured tile background (plant_problem_color). */
+  /* Plant tile: always a coloured background (plant_background_color / plant_problem_color). */
   .tile.has-bg {
     background: color-mix(in srgb, var(--tile-bg-color) 24%, transparent);
   }

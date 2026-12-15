@@ -47,9 +47,9 @@ Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-B
 | Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
 | Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, sobald mindestens ein Thermostat nicht ausgeschaltet ist (`hvac_mode` ≠ `off`, egal ob es gerade heizt) | Detail/Auswahl |
 | Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
-| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; bei Zustand `problem` farbige Kachelfläche (`plant_problem_color`, Standard: Fehlerfarbe des Themes), sonst grünes Symbol | eine Pflanze → Detaildialog des Bodenfeuchte-Sensors, mehrere → Liste mit Bodenfeuchte in % |
+| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Kachelfläche **immer** farbig: alle OK → `plant_background_color` (Standard: Grün des Themes), bei Zustand `problem` → `plant_problem_color` (Standard: Fehlerfarbe des Themes) | eine Pflanze → Detaildialog des Bodenfeuchte-Sensors, mehrere → Liste mit Bodenfeuchte in % |
 | Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Liste |
-| Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen | aktiviert die Szene (`scene.turn_on`) |
+| Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen; nur bei `unavailable` bzw. fehlender Entität deaktiviert (nicht bei `unknown`) | aktiviert die Szene (`scene.turn_on`) |
 
 **Detail/Auswahl** bzw. **Detail/Liste** heißt: Bei genau einer Entität
 öffnet sich direkt deren Detaildialog (more-info), bei mehreren die
@@ -136,7 +136,8 @@ verwendet; der Label-Filter wirkt nicht auf sie. Entitäten ohne Zustand
 ### Farben
 
 `light_color`, `climate_color`, `window_color`, `cover_color`,
-`plant_color`, `plant_problem_color`, `icon_color`, `background_color`.
+`plant_color`, `plant_background_color`, `plant_problem_color`,
+`icon_color`, `background_color`.
 Erlaubt sind die
 Theme-Farbnamen des Farbwählers im Editor (z. B. `red`, `amber`, `primary`
 → `var(--red-color)` usw.) sowie jede CSS-Farbe in YAML (z. B. `"#ff8800"`
@@ -146,9 +147,11 @@ keinen Farbwähler.
 
 - `window_color` gilt nur für den Zustand „offen“; geschlossen bleibt der
   Fenster-Chip neutral.
-- `plant_problem_color` färbt bei einem Pflanzenproblem die Fläche der
-  Pflanzen-Kachel ein. Standard ist die Theme-Variable `--error-color`
-  (kein fester Farbwert).
+- Die Pflanzen-Kachel hat als einzige Kachel **immer** eine farbige Fläche:
+  `plant_background_color`, solange alle Pflanzen OK sind (Standard:
+  Theme-Variable `--success-color`, ersatzweise `--green-color`), und
+  `plant_problem_color`, sobald mindestens eine Pflanze ein Problem meldet
+  (Standard: `--error-color`). Beides sind keine festen Farbwerte.
 
 ### Button „Weitere Entitäten“
 
@@ -218,7 +221,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.5.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.6.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -238,6 +241,7 @@ oder per card-mod überschreiben:
 | `--advanced-room-card-window-open-color` | Fenster offen |
 | `--advanced-room-card-cover-open-color` | Rollladen offen |
 | `--advanced-room-card-plant-problem-color` | Pflanze mit Problem (Symbol) |
+| `--advanced-room-card-plant-background` | Pflanzen in Ordnung (Kachelfläche, Standard: `--success-color`) |
 | `--advanced-room-card-plant-problem-background` | Pflanze mit Problem (Kachelfläche, Standard: `--error-color`) |
 | `--advanced-room-card-plant-ok-color` | Pflanzen in Ordnung |
 | `--advanced-room-card-icon-color` | Kopf-Icon (Standard: `--primary-color`) |
@@ -286,7 +290,7 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   `window_color` wirkt ebenso nur im Zustand „offen“. `climate_color` ist
   eine feste Farbe (Symbol immer in dieser Farbe, bei nicht ausgeschaltetem
   Thermostat zusätzlich eingefärbte Fläche). `plant_color` ersetzt Grün bzw. die Warnfarbe des
-  Pflanzen-Symbols; die Kachelfläche bei Problem steuert
+  Pflanzen-Symbols; die Kachelfläche steuern `plant_background_color` und
   `plant_problem_color`.
 - **Manuelle Entitäten anderer Domains:** Schalter u. ä. in
   `light_entities` werden über `homeassistant.turn_on/turn_off` geschaltet,
@@ -343,9 +347,13 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   dagegen an aktives Heizen (`hvac_action: heating`) gebunden, wie in
   SPEC.md beschrieben. Nicht verfügbare Thermostate zählen nicht als „an“.
 - **Szenen:** sortiert nach Name; Tap-Feedback nur kurz (Animation), keine
-  dauerhafte Hervorhebung.
-- **Pflanzen ohne Problem** werden mit grünem Symbol auf neutralem Grund
-  dargestellt.
+  dauerhafte Hervorhebung. Eine noch nie ausgelöste Szene steht auf
+  `unknown` – das ist ihr normaler Zustand, der Button bleibt bedienbar.
+  Deaktiviert (blass) wird er nur bei `unavailable` oder wenn die Entität
+  nicht mehr existiert. Das gilt auch für Skripte in `scene_entities`. Alle
+  anderen Elemente werten `unknown` weiterhin als nicht verfügbar.
+- **Pflanzen ohne Problem** werden mit grünem Symbol auf grün
+  hinterlegter Kachel dargestellt.
 - Ein unbekannter Bereich wird als Hinweis auf der Karte angezeigt; fehlt
   `area` ganz (z. B. ohne angelegte Bereiche), bittet die Karte um Auswahl
   eines Bereichs.
