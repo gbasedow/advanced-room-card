@@ -88,7 +88,8 @@ Standardfarbe.
 | `window_color` | Fenster-Chip (ersetzt **nur** die Farbe für den Zustand „offen“; der Zustand „geschlossen“ bleibt immer neutral) |
 | `cover_color` | Rollladen-Kachel |
 | `plant_color` | Pflanzen-Kachel (Icon/Text) |
-| `plant_problem_color` | Pflanzen-Kachel – Hintergrundfarbe der Kachel bei mindestens einer Pflanze mit Problem. Konfigurierbar über Farbwähler; Standard: keine feste Hex-Farbe, sondern eine passende Warnfarbe aus dem aktiven Home-Assistant-Theme (z. B. `--error-color`). |
+| `plant_background_color` | Pflanzen-Kachel – Hintergrundfarbe der Kachel im Normalzustand (alle Pflanzen OK); die Pflanzen-Kachel hat als einzige **immer** einen farbigen Hintergrund. Standard: keine feste Hex-Farbe, sondern eine passende neutrale/grüne Theme-Farbe. |
+| `plant_problem_color` | Pflanzen-Kachel – Hintergrundfarbe der Kachel bei mindestens einer Pflanze mit Problem (ersetzt dann `plant_background_color`). Konfigurierbar über Farbwähler; Standard: keine feste Hex-Farbe, sondern eine passende Warnfarbe aus dem aktiven Home-Assistant-Theme (z. B. `--error-color`). |
 | `icon_color` | Kopf-Icon (siehe oben) |
 
 Temperatur-, Luftfeuchtigkeit- und Leistungs-Chip sowie Szenen-Buttons
@@ -430,16 +431,23 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   Pflanze ein Problem meldet (Zustand `problem` der jeweiligen
   `plant.*`-Entität), sonst neutral/grün – bzw. `plant_color`, falls
   gesetzt.
-- **Kachel-Hintergrund bei Problem:** Zusätzlich zur Icon-/Textfarbe wird
-  **nur die Pflanzen-Kachel selbst** (nicht die gesamte Karte) rot
-  hinterlegt, sobald mindestens eine Pflanze ein Problem meldet. Die Farbe
-  dieses Problem-Hintergrunds ist über ein eigenes, zusätzliches Farbfeld
-  `plant_problem_color` einstellbar; im Standard (nichts eingestellt) wird
-  **keine hartcodierte Farbe** verwendet, sondern eine passende Warnfarbe
-  aus dem aktiven Home-Assistant-Theme (z. B. `--error-color`), damit sie
-  sich automatisch an helles/dunkles Theme anpasst. Ohne Problem bleibt der
-  Kachel-Hintergrund wie bei den übrigen Kacheln (kein farbiger
-  Hintergrund).
+- **Kachel-Hintergrund: immer farbig (anders als bei den übrigen
+  Kacheln).** Die Pflanzen-Kachel hat – abweichend von Licht, Thermostat
+  und Rollladen, die standardmäßig keinen farbigen Hintergrund haben – **im
+  Normalzustand (alle Pflanzen OK) immer** einen farbigen Hintergrund,
+  nicht erst bei einem Problem. Zwei eigene, zusätzliche Farbfelder:
+  - `plant_background_color`: Hintergrundfarbe der Kachel im Normalzustand
+    (alle Pflanzen OK). Konfigurierbar über Farbwähler; im Standard
+    (nichts eingestellt) **keine hartcodierte Farbe**, sondern eine
+    passende neutrale/grüne Farbe aus dem aktiven Home-Assistant-Theme,
+    damit sie sich automatisch an helles/dunkles Theme anpasst.
+  - `plant_problem_color`: Hintergrundfarbe der Kachel, sobald mindestens
+    eine Pflanze ein Problem meldet – ersetzt dann `plant_background_color`.
+    Konfigurierbar über Farbwähler; im Standard (nichts eingestellt) keine
+    hartcodierte Farbe, sondern eine passende Warnfarbe aus dem aktiven
+    Theme (z. B. `--error-color`).
+  Betroffen ist **nur die Pflanzen-Kachel selbst**, nicht die gesamte
+  Karte.
 - **Tipp-Verhalten (abweichend vom sonstigen allgemeinen Tap-Prinzip):**
   Bei **genau einer** Pflanze öffnet der Tipp nicht den Detaildialog der
   `plant.*`-Entität, sondern direkt den **Detaildialog der zugehörigen
