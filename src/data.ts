@@ -321,7 +321,21 @@ export function climateTarget(hass: HomeAssistant, ids: string[]): ClimateTarget
   return same ? first : undefined;
 }
 
-/** True as soon as one thermostat of the group reports `hvac_action: heating`. */
+/**
+ * Thermostat tile highlight (SPEC.md "Thermostat – Kachel"): true as soon as
+ * one available thermostat of the group is not switched off. The state of a
+ * `climate.*` entity is its `hvac_mode`; `hvac_action` is irrelevant here.
+ */
+export const anyClimateActive = (hass: HomeAssistant, ids: string[]): boolean =>
+  ids.some((id) => {
+    const stateObj = hass.states[id];
+    return isAvailable(stateObj) && stateObj.state !== "off";
+  });
+
+/**
+ * True as soon as one thermostat of the group reports `hvac_action: heating`
+ * (still used for the temperature chip, SPEC.md "Temperatur").
+ */
 export const anyClimateHeating = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => hass.states[id]?.attributes.hvac_action === "heating");
 
@@ -353,3 +367,36 @@ export const anyPlantProblem = (hass: HomeAssistant, ids: string[]): boolean =>
 /** cover supported_features bit flags */
 export const COVER_SUPPORT_OPEN = 1;
 export const COVER_SUPPORT_CLOSE = 2;
+
+/**
+ * Soil-moisture sensor of a plant (SPEC.md "Pflanzen"): resolved via the
+ * device the `plant.*` entity belongs to – the plant integration creates the
+ * plant entity and its meter sensors on one device per plant. Among the
+ * `sensor.*` entities of that device (with a state), the one with
+ * `device_class: moisture` wins; only if the device has none (or several)
+ * the entity ID decides (`…_soil_moisture`, then `…moisture…`) – always
+ * restricted to that device, never a guess across the whole installation.
+ * Returns undefined when the plant has no device or no such sensor.
+ */
+export function plantMoistureSensor(hass: HomeAssistant, plantId: string): string | undefined {
+  const deviceId = hass.entities?.[plantId]?.device_id;
+  if (!deviceId) return undefined;
+  const sensors = Object.values(hass.entities ?? {})
+    .filter(
+      (entry) =>
+        entry.device_id === deviceId &&
+        entry.entity_id.startsWith("sensor.") &&
+        hass.states[entry.entity_id] !== undefined,
+    )
+    .map((entry) => entry.entity_id)
+    .sort();
+  if (!sensors.length) return undefined;
+  const byClass = sensors.filter((id) => hass.states[id].attributes.device_class === "moisture");
+  const pool = byClass.length ? byClass : sensors;
+  if (byClass.length === 1) return byClass[0];
+  return (
+    pool.find((id) => id.endsWith("_soil_moisture")) ??
+    pool.find((id) => id.includes("moisture")) ??
+    (byClass.length ? byClass[0] : undefined)
+  );
+}

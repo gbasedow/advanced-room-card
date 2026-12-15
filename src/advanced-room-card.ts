@@ -5,6 +5,7 @@ import {
   COVER_SUPPORT_CLOSE,
   COVER_SUPPORT_OPEN,
   OVERRIDE_KEYS,
+  anyClimateActive,
   anyClimateHeating,
   anyCoverOpen,
   anyLightOn,
@@ -20,6 +21,7 @@ import {
   summarizeSensors,
   sumPower,
   type RoomEntities,
+  plantMoistureSensor,
 } from "./data";
 import { Gesture } from "./gesture";
 import { languageOf, localize, type StringKey } from "./localize";
@@ -32,7 +34,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.4.0";
+const CARD_VERSION = "1.5.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -150,9 +152,12 @@ export class AdvancedRoomCard extends LitElement {
     language: string;
     room: RoomEntities;
   };
+  /** Plant → soil-moisture sensor, valid for one `hass.entities` object. */
+  private _moistureMemo?: { entities: HomeAssistant["entities"]; map: Map<string, string | undefined> };
   private _trackedMemo?: {
     ids: string[];
     areas: HomeAssistant["areas"];
+    entities: HomeAssistant["entities"];
     config: AdvancedRoomCardConfig;
     tracked: string[];
   };
@@ -293,7 +298,13 @@ export class AdvancedRoomCard extends LitElement {
     const config = this._config!;
     const ids = this._areaEntityIds();
     const memo = this._trackedMemo;
-    if (memo && memo.ids === ids && memo.areas === hass.areas && memo.config === config) {
+    if (
+      memo &&
+      memo.ids === ids &&
+      memo.areas === hass.areas &&
+      memo.entities === hass.entities &&
+      memo.config === config
+    ) {
       return memo.tracked;
     }
     const tracked = new Set(ids);
@@ -302,8 +313,15 @@ export class AdvancedRoomCard extends LitElement {
     if (area?.temperature_entity_id) tracked.add(area.temperature_entity_id);
     if (area?.humidity_entity_id) tracked.add(area.humidity_entity_id);
     if (config.heating_sensor?.trim()) tracked.add(config.heating_sensor.trim());
+    // Soil-moisture sensors of the plants (list values), also for manual
+    // plant_entities outside the area.
+    for (const id of [...tracked]) {
+      if (!id.startsWith("plant.")) continue;
+      const sensor = plantMoistureSensor(hass, id);
+      if (sensor) tracked.add(sensor);
+    }
     const list = [...tracked];
-    this._trackedMemo = { ids, areas: hass.areas, config, tracked: list };
+    this._trackedMemo = { ids, areas: hass.areas, entities: hass.entities, config, tracked: list };
     return list;
   }
 
@@ -335,6 +353,34 @@ export class AdvancedRoomCard extends LitElement {
     fireEvent(this, "hass-more-info", { entityId });
   }
 
+  /**
+   * Soil-moisture sensor of a plant (cached per `hass.entities`; a miss is
+   * looked up again, so a sensor that appears later is found).
+   */
+  private _plantSensor(plantId: string): string | undefined {
+    const hass = this.hass!;
+    if (this._moistureMemo?.entities !== hass.entities) {
+      this._moistureMemo = { entities: hass.entities, map: new Map() };
+    }
+    const map = this._moistureMemo.map;
+    let sensor = map.get(plantId);
+    if (sensor === undefined || !hass.states[sensor]) {
+      sensor = plantMoistureSensor(hass, plantId);
+      map.set(plantId, sensor);
+    }
+    return sensor;
+  }
+
+  /**
+   * Entity whose more-info dialog belongs to a list entry / single tap:
+   * for plants the soil-moisture sensor (SPEC.md "Pflanzen"), falling back
+   * to the plant entity itself if no sensor can be resolved.
+   */
+  private _detailTarget(group: ListGroup, entityId: string): string {
+    if (group === "plants") return this._plantSensor(entityId) ?? entityId;
+    return entityId;
+  }
+
   /** Opens the in-card selection overlay for a group (SPEC.md "Auswahllisten"). */
   private _openList(group: ListGroup, title: string): void {
     if (!this._room()[group].length) return;
@@ -346,7 +392,7 @@ export class AdvancedRoomCard extends LitElement {
     const ids = this._room()[group];
     if (!ids.length) return;
     if (ids.length === 1) {
-      this._moreInfo(ids[0]);
+      this._moreInfo(this._detailTarget(group, ids[0]));
       return;
     }
     this._openList(group, localize(this.hass, titleKey));
@@ -601,6 +647,9 @@ export class AdvancedRoomCard extends LitElement {
       heatingSensorAllows(hass, config.heating_sensor) &&
       room.climates.length
     ) {
+      // Highlight as soon as one thermostat is not off (hvac_mode != off);
+      // hvac_action only refines the accessible state text.
+      const active = anyClimateActive(hass, room.climates);
       const heating = anyClimateHeating(hass, room.climates);
       const target = climateTarget(hass, room.climates);
       let value: string | undefined;
@@ -614,11 +663,13 @@ export class AdvancedRoomCard extends LitElement {
         key: "climate",
         kind: "tile",
         icon: "mdi:radiator",
-        // climate_color is a fixed colour and replaces the heating highlight.
+        // climate_color is a fixed colour and replaces the highlight colour.
         color: custom ?? COLORS.heating,
-        emphasis: heating ? "active" : custom ? "tint" : "none",
+        emphasis: active ? "active" : custom ? "tint" : "none",
         label: t("tile_climate"),
-        stateText: [value, t(heating ? "heating" : "not_heating")].filter(Boolean).join(" · "),
+        stateText: [value, t(heating ? "heating" : active ? "state_on" : "state_off")]
+          .filter(Boolean)
+          .join(" · "),
         status: value,
         holdEnabled: false,
         onTap: () => this._detailOrList("climates", "climate"),
@@ -792,10 +843,12 @@ export class AdvancedRoomCard extends LitElement {
     const hass = this.hass!;
     if (!stateObj) return "";
     if (group === "plants") {
-      // Soil moisture instead of plain OK / problem (SPEC.md "Pflanzen").
-      const moisture = Number(stateObj.attributes.moisture);
-      if (stateObj.attributes.moisture !== null && stateObj.attributes.moisture !== undefined &&
-        stateObj.attributes.moisture !== "" && Number.isFinite(moisture)) {
+      // Current value of the soil-moisture sensor instead of plain
+      // OK / problem (SPEC.md "Pflanzen"); fallback: state of the plant.
+      const sensorId = this._plantSensor(stateObj.entity_id);
+      const sensor = sensorId ? hass.states[sensorId] : undefined;
+      const moisture = Number(sensor?.state);
+      if (isAvailable(sensor) && sensor.state.trim() !== "" && Number.isFinite(moisture)) {
         return `${this._formatNumber(moisture, 0)} %`;
       }
       return localize(hass, stateObj.state === "problem" ? "state_problem" : "state_ok");
@@ -828,7 +881,7 @@ export class AdvancedRoomCard extends LitElement {
       case "plants":
         return stateObj.state === "problem";
       case "climates":
-        return stateObj.attributes.hvac_action === "heating";
+        return stateObj.state !== "off";
       default:
         return false;
     }
@@ -880,7 +933,7 @@ export class AdvancedRoomCard extends LitElement {
                   <button
                     class="row-main"
                     ?disabled=${switchable && !isAvailable(stateObj)}
-                    @click=${() => (switchable ? this._toggleEntity(id) : this._moreInfo(id))}
+                    @click=${() => (switchable ? this._toggleEntity(id) : this._moreInfo(this._detailTarget(group, id)))}
                   >
                     <ha-state-icon .hass=${hass} .stateObj=${stateObj} .state=${stateObj}></ha-state-icon>
                     <span class="row-name">${name}</span>
@@ -890,7 +943,7 @@ export class AdvancedRoomCard extends LitElement {
                     class="row-info"
                     title=${t("details")}
                     aria-label=${`${t("details")}: ${name}`}
-                    @click=${() => this._moreInfo(id)}
+                    @click=${() => this._moreInfo(this._detailTarget(group, id))}
                   >
                     <ha-icon icon="mdi:information-outline"></ha-icon>
                   </button>
