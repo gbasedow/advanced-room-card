@@ -93,6 +93,16 @@ Der Bereichs-/Raumname im Kopfbereich (neben dem großen Icon) wird in fest
 etwas größerer Schrift dargestellt als bisher – keine neue Einstellung
 dafür, einfach ein größerer, fest codierter Wert in den Styles.
 
+### 8. Thermostat-Kachel: Hervorhebung ab "nicht aus" statt nur "aktiv heizt"
+Bisher färbte sich die Thermostat-Kachel orange, sobald mindestens ein
+Thermostat aktiv heizt (`hvac_action: heating`). Das wird jetzt breiter:
+Die Kachel färbt sich bereits, sobald mindestens ein Thermostat der Gruppe
+**nicht ausgeschaltet** ist, also `hvac_mode` ungleich `off` (egal ob
+gerade aktiv geheizt wird oder der Modus z. B. nur "Auto"/"Heizen" ohne
+aktuelle Heizleistung ist). `hvac_action: heating` ist für die Farbgebung
+nicht mehr relevant. `climate_color`, falls gesetzt, überschreibt diese
+Hervorhebung weiterhin wie bisher.
+
 ### Nicht umsetzen
 Ein Auf-/Zuklappen der Karte (collapsible) war zwischenzeitlich im
 Gespräch, wurde vom Nutzer aber wieder verworfen – **nicht** umsetzen,

@@ -348,8 +348,11 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   dessen Zustand `off`, wird die Kachel immer ausgeblendet, unabhängig von
   vorhandenen Thermostaten.
 - Farbe neutral; färbt sich leicht orange, sobald mindestens ein Thermostat
-  der Gruppe aktiv heizt (`hvac_action: heating`) – bzw. `climate_color`,
-  falls gesetzt (überschreibt dann auch die Heiz-Hervorhebung).
+  der Gruppe **nicht ausgeschaltet** ist (`hvac_mode` ungleich `off` – unabhängig
+  davon, ob gerade aktiv geheizt wird oder nicht) – bzw. `climate_color`,
+  falls gesetzt (überschreibt dann auch diese Hervorhebung). Das reine
+  aktive Heizen (`hvac_action: heating`) ist für die Farbgebung **nicht**
+  mehr die Bedingung – maßgeblich ist ab sofort allein der `hvac_mode`.
 - Tipp folgt dem allgemeinen Tap-Prinzip: ein Thermostat → direkt dessen
   Detaildialog; mehrere → Auswahlliste der Thermostate.
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
