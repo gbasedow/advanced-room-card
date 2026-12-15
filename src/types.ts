@@ -142,6 +142,8 @@ export interface AdvancedRoomCardConfig {
   window_color?: ColorValue;
   cover_color?: ColorValue;
   plant_color?: ColorValue;
+  /** Background of the plant tile while a plant reports a problem. */
+  plant_problem_color?: ColorValue;
 
   extra_button_entities?: string[];
   extra_button_name?: string;

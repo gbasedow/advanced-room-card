@@ -36,6 +36,12 @@ const EN = {
   no_area: "Please select an area",
   close: "Close",
   choose: "Choose entity",
+  details: "Details",
+  tap_toggles_single: "Tap toggles individually.",
+  all_on: "All on",
+  all_off: "All off",
+  all_open: "All open",
+  all_close: "All closed",
 
   // editor: sections
   "editor.section.basics": "Basic settings",
@@ -47,9 +53,9 @@ const EN = {
   "editor.section.heating": "Thermostat condition",
   // editor: basics
   "editor.area": "Area",
-  "editor.label": "Hide entities with label",
+  "editor.label": "Label for excluded entities",
   "editor.label.helper":
-    "Only affects automatically detected entities. Manually selected entities are always shown.",
+    "Entities of the area with this label are excluded from the automatic detection. Manually selected entity lists are not affected.",
   "editor.name": "Name",
   "editor.name.helper": "Empty: name of the area.",
   "editor.icon": "Icon",
@@ -92,11 +98,14 @@ const EN = {
   "editor.climate_color": "Thermostat colour",
   "editor.climate_color.helper": "Fixed colour; replaces the orange heating highlight.",
   "editor.window_color": "Window colour",
-  "editor.window_color.helper": "Fixed colour for open and closed windows.",
+  "editor.window_color.helper": "Colour while at least one window is open. Closed windows always stay neutral.",
   "editor.cover_color": "Cover colour",
   "editor.cover_color.helper": "Replaces the blue shown while a cover is open.",
   "editor.plant_color": "Plant colour",
-  "editor.plant_color.helper": "Fixed colour; replaces the green and the warning colour.",
+  "editor.plant_color.helper": "Fixed icon / text colour; replaces the green and the warning colour.",
+  "editor.plant_problem_color": "Plant problem background",
+  "editor.plant_problem_color.helper":
+    "Background of the plant tile while at least one plant reports a problem. Empty: error colour of the theme.",
   // editor: manual entities
   "editor.entities.helper":
     "If entities are selected here, they completely replace the automatic detection for this element. The label filter does not apply to them.",
@@ -160,6 +169,12 @@ const DE: Record<StringKey, string> = {
   no_area: "Bitte einen Bereich auswählen",
   close: "Schließen",
   choose: "Entität auswählen",
+  details: "Details",
+  tap_toggles_single: "Antippen schaltet einzeln.",
+  all_on: "Alle an",
+  all_off: "Alles aus",
+  all_open: "Alle auf",
+  all_close: "Alle zu",
 
   "editor.section.basics": "Grundeinstellungen",
   "editor.section.visibility": "Elemente anzeigen",
@@ -169,9 +184,9 @@ const DE: Record<StringKey, string> = {
   "editor.section.extra": "Button „Weitere Entitäten“",
   "editor.section.heating": "Thermostat-Bedingung",
   "editor.area": "Bereich",
-  "editor.label": "Entitäten mit diesem Label ausblenden",
+  "editor.label": "Label für ausgeschlossene Entitäten",
   "editor.label.helper":
-    "Wirkt nur auf automatisch ermittelte Entitäten. Manuell ausgewählte Entitäten werden immer angezeigt.",
+    "So gekennzeichnete Entitäten des Bereichs werden von der automatischen Ermittlung ausgeschlossen. Manuell gesetzte Entitäten-Listen sind davon nicht betroffen.",
   "editor.name": "Name",
   "editor.name.helper": "Leer: Name des Bereichs.",
   "editor.icon": "Icon",
@@ -212,11 +227,14 @@ const DE: Record<StringKey, string> = {
   "editor.climate_color": "Farbe Thermostate",
   "editor.climate_color.helper": "Feste Farbe; ersetzt auch die orange Heiz-Hervorhebung.",
   "editor.window_color": "Farbe Fenster",
-  "editor.window_color.helper": "Feste Farbe für offene und geschlossene Fenster.",
+  "editor.window_color.helper": "Farbe, solange mindestens ein Fenster offen ist. Geschlossen bleibt immer neutral.",
   "editor.cover_color": "Farbe Rollladen",
   "editor.cover_color.helper": "Ersetzt das Blau, solange ein Rollladen offen ist.",
   "editor.plant_color": "Farbe Pflanzen",
-  "editor.plant_color.helper": "Feste Farbe; ersetzt Grün und Warnfarbe.",
+  "editor.plant_color.helper": "Feste Icon-/Textfarbe; ersetzt Grün und Warnfarbe.",
+  "editor.plant_problem_color": "Hintergrund bei Pflanzenproblem",
+  "editor.plant_problem_color.helper":
+    "Hintergrund der Pflanzen-Kachel, solange mindestens eine Pflanze ein Problem meldet. Leer: Fehlerfarbe des Themes.",
   "editor.entities.helper":
     "Sind hier Entitäten ausgewählt, ersetzen sie die automatische Ermittlung für dieses Element vollständig. Der Label-Filter wirkt nicht auf sie.",
   "editor.light_entities": "Lichter",

@@ -21,6 +21,7 @@ const COLOR_FIELDS = [
   "window_color",
   "cover_color",
   "plant_color",
+  "plant_problem_color",
 ] as const;
 const SHOW_FIELDS = [
   "show_light",
@@ -157,7 +158,16 @@ export class AdvancedRoomCardEditor extends LitElement {
         {
           type: "grid",
           name: "",
-          schema: (["light_color", "climate_color", "window_color", "cover_color", "plant_color"] as const).map(
+          schema: (
+            [
+              "light_color",
+              "climate_color",
+              "window_color",
+              "cover_color",
+              "plant_color",
+              "plant_problem_color",
+            ] as const
+          ).map(
             (name) => ({ name, selector: color }),
           ),
         },
