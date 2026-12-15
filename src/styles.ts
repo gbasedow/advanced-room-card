@@ -12,6 +12,7 @@ export const cardStyles = css`
   }
 
   ha-card {
+    position: relative;
     height: 100%;
     box-sizing: border-box;
     padding: 12px 16px 16px;
@@ -28,7 +29,8 @@ export const cardStyles = css`
     min-width: 0;
     color: var(--ha-card-header-color, var(--primary-text-color));
     font-family: var(--ha-card-header-font-family, inherit);
-    font-size: var(--ha-card-header-font-size, var(--ha-font-size-l, 1.25rem));
+    /* Fixed, somewhat larger room name (SPEC.md round 5, not configurable). */
+    font-size: 1.5rem;
     font-weight: var(--ha-font-weight-medium, 500);
     line-height: var(--ha-line-height-condensed, 1.3);
   }
@@ -67,8 +69,8 @@ export const cardStyles = css`
   /* Equal-width tiles that wrap responsively. */
   .tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
   }
 
   .chip,
@@ -118,8 +120,10 @@ export const cardStyles = css`
   .chip:focus-visible,
   .tile:focus-visible,
   .scene:focus-visible,
-  .dialog-item:focus-visible,
-  .dialog-close:focus-visible {
+  .row-main:focus-visible,
+  .row-info:focus-visible,
+  .panel-close:focus-visible,
+  .panel-action:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
   }
@@ -144,23 +148,34 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  /* Tile row: large tiles with icon, label and optional status line. */
+  /*
+   * Tile row: compact tiles (the only tile style) – small icon on the left,
+   * label and optional status line on the right, so several room cards fit
+   * on one dashboard.
+   */
   .tile {
     min-width: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
     gap: 8px;
-    padding: 12px;
-    border-radius: var(--ha-card-border-radius, 12px);
+    min-height: 44px;
+    padding: 6px 10px 6px 6px;
+    border-radius: 10px;
+  }
+
+  /* Plant problem: coloured tile background (plant_problem_color). */
+  .tile.has-bg {
+    background: color-mix(in srgb, var(--tile-bg-color) 24%, transparent);
   }
 
   .tile-icon {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--primary-text-color, #212121) 6%, transparent);
   }
@@ -171,7 +186,7 @@ export const cardStyles = css`
   }
 
   .tile-icon ha-icon {
-    --mdc-icon-size: 22px;
+    --mdc-icon-size: 18px;
   }
 
   .tile-text {
@@ -189,15 +204,16 @@ export const cardStyles = css`
   }
 
   .tile-label {
-    font-size: var(--ha-font-size-m, 14px);
+    font-size: 13px;
     font-weight: var(--ha-font-weight-medium, 500);
-    line-height: var(--ha-line-height-condensed, 1.3);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
   }
 
   .tile-status {
-    font-size: var(--ha-font-size-s, 12px);
+    font-size: 11px;
     color: var(--secondary-text-color);
-    line-height: var(--ha-line-height-condensed, 1.3);
+    line-height: 1.25;
   }
 
   .scenes {
@@ -268,49 +284,77 @@ export const cardStyles = css`
     padding: 4px 0;
   }
 
-  /* ---------------------------------------------------------- selection */
+  /* -------------------------------------------- in-card selection list */
 
-  .select-dialog {
-    padding: 0;
-    border: none;
-    width: min(420px, calc(100vw - 32px));
-    max-height: min(560px, calc(100vh - 64px));
-    border-radius: var(--ha-dialog-border-radius, var(--ha-card-border-radius, 12px));
-    background: var(--ha-dialog-surface-background, var(--card-background-color, var(--ha-card-background)));
-    color: var(--primary-text-color);
-    box-shadow: var(--ha-card-box-shadow, 0 8px 24px rgba(0, 0, 0, 0.3));
-  }
-
-  .select-dialog::backdrop {
+  /* Dims the card; clicking it (outside the panel) closes the list. */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    padding: 8px;
+    box-sizing: border-box;
+    /* Same scrim as Home Assistant dialogs – darkens in light and dark themes. */
     background: var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.32));
+    animation: overlay-in 150ms ease-out;
   }
 
-  .dialog-content {
-    outline: none;
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Bottom sheet inside the card. */
+  .panel {
+    width: 100%;
+    max-height: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: 8px 0;
+    overflow: hidden;
+    outline: none;
+    border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--ha-card-background, var(--card-background-color));
+    color: var(--primary-text-color);
+    box-shadow: var(--ha-card-box-shadow, 0 2px 12px rgba(0, 0, 0, 0.25));
+    animation: panel-in 180ms ease-out;
   }
 
-  .dialog-header {
+  @keyframes panel-in {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+  }
+
+  .panel-header {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 4px 8px 4px 20px;
+    padding: 6px 4px 2px 14px;
   }
 
-  .dialog-title {
-    font-size: var(--ha-font-size-l, 1.25rem);
+  .panel-title {
+    font-size: var(--ha-font-size-l, 1.1rem);
     font-weight: var(--ha-font-weight-medium, 500);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .dialog-close {
+  .panel-close,
+  .row-info {
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border: none;
     border-radius: 50%;
     background: transparent;
@@ -318,38 +362,67 @@ export const cardStyles = css`
     cursor: pointer;
   }
 
-  .dialog-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
+  .panel-close:hover,
+  .row-info:hover {
+    background: var(--arc-neutral-bg);
   }
 
-  .dialog-item {
+  .panel-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0 4px;
+  }
+
+  .row {
     display: flex;
     align-items: center;
-    gap: 16px;
-    width: 100%;
-    min-height: 52px;
-    padding: 8px 20px;
+    gap: 2px;
+  }
+
+  .row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 4px 10px;
     border: none;
+    border-radius: 8px;
     background: transparent;
     color: var(--primary-text-color);
     font: inherit;
+    font-size: var(--ha-font-size-m, 14px);
     text-align: start;
     cursor: pointer;
   }
 
-  .dialog-item:hover {
+  .row-main:hover {
     background: var(--arc-neutral-bg);
   }
 
-  .dialog-item ha-state-icon {
-    flex: none;
-    color: var(--state-icon-color, var(--secondary-text-color));
+  .row-main:active {
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
   }
 
-  .item-name {
+  .row-main[disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .row-main ha-state-icon {
+    flex: none;
+    color: var(--arc-neutral-icon);
+  }
+
+  .row.active .row-main ha-state-icon {
+    color: var(--item-color, var(--primary-color));
+  }
+
+  .row-name {
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -357,9 +430,49 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  .item-state {
+  .row-state {
     flex: none;
     color: var(--secondary-text-color);
     font-size: var(--ha-font-size-s, 13px);
+  }
+
+  .panel-hint {
+    flex: none;
+    padding: 4px 14px 0;
+    color: var(--secondary-text-color);
+    font-size: var(--ha-font-size-s, 12px);
+  }
+
+  .panel-actions {
+    flex: none;
+    display: flex;
+    gap: 8px;
+    padding: 8px 12px 12px;
+  }
+
+  .panel-action {
+    flex: 1;
+    min-height: 36px;
+    border: 1px solid var(--divider-color, transparent);
+    border-radius: 18px;
+    background: var(--arc-neutral-bg);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: var(--ha-font-size-s, 13px);
+    font-weight: var(--ha-font-weight-medium, 500);
+    cursor: pointer;
+  }
+
+  .panel-action:hover {
+    filter: brightness(0.97);
+  }
+
+  .panel-action:active {
+    background: color-mix(in srgb, var(--primary-color) 20%, transparent);
+  }
+
+  /* Without hint / actions the list needs a little bottom spacing. */
+  .panel-list:last-child {
+    padding-bottom: 8px;
   }
 `;

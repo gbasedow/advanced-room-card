@@ -20,13 +20,15 @@ Die vollständige Spezifikation steht in [`SPEC.md`](SPEC.md).
 Die Karte besteht aus vier Bereichen untereinander:
 
 1. **Kopf:** großes Icon auf einer runden, leicht eingefärbten Fläche
-   (Primärfarbe des Themes bzw. `icon_color`) neben dem Bereichsnamen. Keine
-   Untertitelzeile.
+   (Primärfarbe des Themes bzw. `icon_color`) neben dem Bereichsnamen
+   (fest 1,5 rem groß). Keine Untertitelzeile.
 2. **Chip-Zeile:** kleine Pills mit reinen Mess- und Statuswerten –
    Temperatur, Luftfeuchtigkeit, Leistung, Fenster.
-3. **Kachel-Zeile:** gleich breite, große Kacheln mit Icon, Beschriftung und
-   (mit `show_tile_status`) einer Statuszeile – Licht, Thermostat,
-   Rollladen, Pflanzen, „Weitere Entitäten“.
+3. **Kachel-Zeile:** gleich breite, kompakte Kacheln (flach, Icon links,
+   Beschriftung und – mit `show_tile_status` – Statuszeile rechts daneben in
+   kleiner Schrift) – Licht, Thermostat, Rollladen, Pflanzen, „Weitere
+   Entitäten“. Der kompakte Stil ist der einzige Kachelstil; es gibt dafür
+   keine Option.
 4. **Szenen-Zeile:** kleine Buttons ganz unten.
 
 Chips und Kacheln brechen bei schmaler Karte um. Beispiel für ein Büro: In
@@ -41,18 +43,39 @@ Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-B
 | Temperatur | Chip | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert (bei mehreren manuellen Sensoren Mittelwert); Orange, sobald ein Thermostat der Thermostat-Gruppe heizt | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Luftfeuchtigkeit | Chip | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent (bei mehreren Mittelwert), neutral | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Leistung | Chip | alle `sensor.*` des Bereichs mit `device_class: power` (ersatzweise Einheit „W“), abzüglich Label-Filter | Summe in Watt, neutral | eine Quelle → Detaildialog, mehrere → Auswahl mit Name **und aktuellem Wert** |
-| Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe, sobald mindestens eines offen ist | Detail/Auswahl |
-| Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
+| Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe (bzw. `window_color`), sobald mindestens eines offen ist, geschlossen immer neutral | Detail/Auswahl |
+| Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
 | Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, solange ein Thermostat heizt (`hvac_action: heating`) | Detail/Auswahl |
-| Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Auswahl. `list`: Detail/Auswahl |
-| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Warnfarbe bei Zustand `problem`, sonst grün | Detail/Auswahl |
-| Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Auswahlliste |
+| Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
+| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; bei Zustand `problem` farbige Kachelfläche (`plant_problem_color`, Standard: Fehlerfarbe des Themes), sonst grünes Symbol | Detail/Liste; in der Liste Bodenfeuchte in % |
+| Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Liste |
 | Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen | aktiviert die Szene (`scene.turn_on`) |
 
-**Detail/Auswahl** heißt: Bei genau einer Entität öffnet sich direkt deren
-Detaildialog (more-info), bei mehreren eine Auswahlliste, aus der man die
-gewünschte Entität öffnet. Jede Auswahlliste zeigt Name und aktuellen
-Zustand bzw. Wert jedes Eintrags.
+**Detail/Auswahl** bzw. **Detail/Liste** heißt: Bei genau einer Entität
+öffnet sich direkt deren Detaildialog (more-info), bei mehreren die
+Auswahlliste.
+
+### Auswahlliste (In-Card-Overlay)
+
+Die Auswahlliste ist kein eigenes Popup, sondern eine Fläche, die innerhalb
+der Karte von unten eingeblendet wird (Bottom Sheet); der Rest der Karte wird
+abgedunkelt.
+
+- Oben links der Titel (z. B. „Licht“), oben rechts ein **×** zum Schließen.
+- Jede Zeile zeigt Symbol, Name und aktuellen Zustand bzw. Wert sowie rechts
+  einen **ⓘ**-Button, der den Detaildialog (more-info) der Entität öffnet.
+- **Licht und Rollladen** (schaltbare Gruppen): Ein Tipp auf die Zeile
+  schaltet die einzelne Entität um (Hinweis „Antippen schaltet einzeln.“).
+  Darunter stehen Sammel-Buttons: „Alle an“ / „Alles aus“ bzw. „Alle auf“ /
+  „Alle zu“.
+- **Alle anderen Gruppen** (Temperatur, Luftfeuchtigkeit, Leistung, Fenster,
+  Thermostat, Pflanzen, Weitere): Ein Tipp auf die Zeile öffnet den
+  Detaildialog.
+- **Pflanzen:** Die Zeile zeigt das Attribut `moisture` in Prozent; fehlt es,
+  „OK“ bzw. „Problem“. Die Kachel selbst zeigt weiterhin „OK“ / „Problem“.
+- **Thermostat:** Die Zeile zeigt die Solltemperatur.
+- Schließen per ×, Tipp auf die abgedunkelte Karte, erneutem Tipp auf das
+  auslösende Element (es liegt unter der abgedunkelten Fläche) oder Escape.
 
 Temperatur und Luftfeuchtigkeit nutzen ohne manuelle Liste den Sensor, der in
 Home Assistant unter **Einstellungen → Bereiche → (Bereich) → Bereich
@@ -79,7 +102,7 @@ Thermostat-Bedingung und Weitere Entitäten – YAML ist nicht nötig.
 | Feld | Pflicht | Standard | Beschreibung |
 |---|---|---|---|
 | `area` | ja | – | Area-ID, deren Entitäten angezeigt werden |
-| `label` | nein | – | Label-ID; **automatisch ermittelte** Entitäten mit diesem Label werden ausgeblendet. Manuell gesetzte Entitäten werden immer angezeigt |
+| `label` | nein | – | Im Editor „Label für ausgeschlossene Entitäten“: Label-ID; **automatisch ermittelte** Entitäten mit diesem Label werden ausgeblendet. Manuell gesetzte Entitäten werden immer angezeigt |
 | `name` | nein | Bereichsname | Überschreibt den Kartentitel |
 | `icon` | nein | Bereichs-Icon | Großes Icon neben dem Titel; leer → Icon des Bereichs, ist auch das leer → kein Icon |
 | `icon_color` | nein | Primärfarbe | Farbe des Kopf-Icons; die runde Fläche dahinter nutzt dieselbe Farbe stark abgeschwächt |
@@ -111,12 +134,19 @@ verwendet; der Label-Filter wirkt nicht auf sie. Entitäten ohne Zustand
 ### Farben
 
 `light_color`, `climate_color`, `window_color`, `cover_color`,
-`plant_color`, `icon_color`, `background_color`. Erlaubt sind die
+`plant_color`, `plant_problem_color`, `icon_color`, `background_color`.
+Erlaubt sind die
 Theme-Farbnamen des Farbwählers im Editor (z. B. `red`, `amber`, `primary`
 → `var(--red-color)` usw.) sowie jede CSS-Farbe in YAML (z. B. `"#ff8800"`
 oder `rgb(255, 136, 0)`). Ohne Angabe gelten die zustandsabhängigen
 Theme-Farben. Temperatur, Luftfeuchtigkeit, Leistung und Szenen haben
 keinen Farbwähler.
+
+- `window_color` gilt nur für den Zustand „offen“; geschlossen bleibt der
+  Fenster-Chip neutral.
+- `plant_problem_color` färbt bei einem Pflanzenproblem die Fläche der
+  Pflanzen-Kachel ein. Standard ist die Theme-Variable `--error-color`
+  (kein fester Farbwert).
 
 ### Button „Weitere Entitäten“
 
@@ -186,7 +216,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.3.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.4.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -205,7 +235,8 @@ oder per card-mod überschreiben:
 | `--advanced-room-card-heating-color` | Thermostat heizt |
 | `--advanced-room-card-window-open-color` | Fenster offen |
 | `--advanced-room-card-cover-open-color` | Rollladen offen |
-| `--advanced-room-card-plant-problem-color` | Pflanze mit Problem |
+| `--advanced-room-card-plant-problem-color` | Pflanze mit Problem (Symbol) |
+| `--advanced-room-card-plant-problem-background` | Pflanze mit Problem (Kachelfläche, Standard: `--error-color`) |
 | `--advanced-room-card-plant-ok-color` | Pflanzen in Ordnung |
 | `--advanced-room-card-icon-color` | Kopf-Icon (Standard: `--primary-color`) |
 
@@ -250,9 +281,11 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   aktiven Zustands (Licht an, Rollladen offen); im inaktiven Zustand bleibt
   das Symbol neutral, damit der Status erkennbar bleibt (SPEC.md beschreibt
   das ausdrücklich für Licht, Rollladen ist analog umgesetzt).
-  `window_color`, `climate_color` und `plant_color` sind feste Farben: Das
-  Symbol hat immer diese Farbe, im Warn- bzw. Aktivzustand (Fenster offen,
-  Heizen, Pflanzenproblem) zusätzlich mit eingefärbter Fläche.
+  `window_color` wirkt ebenso nur im Zustand „offen“. `climate_color` ist
+  eine feste Farbe (Symbol immer in dieser Farbe, beim Heizen zusätzlich
+  eingefärbte Fläche). `plant_color` ersetzt Grün bzw. die Warnfarbe des
+  Pflanzen-Symbols; die Kachelfläche bei Problem steuert
+  `plant_problem_color`.
 - **Manuelle Entitäten anderer Domains:** Schalter u. ä. in
   `light_entities` werden über `homeassistant.turn_on/turn_off` geschaltet,
   Skripte in `scene_entities` über `homeassistant.turn_on`. Der
@@ -273,14 +306,28 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   passende Fähigkeit (`supported_features`) und nicht verfügbare werden
   übersprungen. Alle `cover.*` zählen, auch z. B. Garagentore – unerwünschte
   lassen sich per `label` ausblenden.
-- **Langes Drücken / Doppelklick** öffnet im `toggle`-Modus (Licht und,
-  analog, Rollladen) Detail/Auswahl. Damit ein Doppelklick erkannt werden
+- **Langes Drücken / Doppelklick** öffnet im `toggle`-Modus (Licht und
+  Rollladen) bei einer Entität den Detaildialog, bei mehreren die
+  In-Card-Liste. Damit ein Doppelklick erkannt werden
   kann, wird ein einfacher Tipp im `toggle`-Modus um ca. 250 ms verzögert
   ausgeführt. Mit Tastatur lösen Enter/Leertaste den Tipp sofort aus.
-- **Auswahlliste:** eigener modaler Dialog (natives `<dialog>`) mit Symbol,
-  Name und aktuellem Zustand bzw. Wert jeder Entität (das gilt für alle
-  Listen, nicht nur für Leistung); automatisch ermittelte Entitäten sind nach
-  Name sortiert, manuelle in der konfigurierten Reihenfolge.
+- **Auswahlliste:** Automatisch ermittelte Entitäten sind nach Name
+  sortiert, manuelle in der konfigurierten Reihenfolge. Die Liste bleibt
+  geöffnet, wenn über ⓘ der Detaildialog geöffnet wird, und aktualisiert
+  sich live (z. B. nach dem Einzelschalten). Ist die Karte niedriger als die
+  Liste, wächst sie für die Dauer der Anzeige (höchstens 560 px, danach
+  scrollt die Liste) und kehrt beim Schließen auf ihre normale Höhe zurück.
+  Der erneute Tipp auf das auslösende Element schließt die Liste über die
+  abgedunkelte Fläche, die darüberliegt. Nicht verfügbare Lichter/Rollläden
+  sind in der Liste nicht schaltbar (ⓘ funktioniert weiterhin). Der
+  Einzeltipp nutzt `light.toggle` bzw. `cover.toggle`, für andere Domains
+  `homeassistant.toggle`.
+- **Sammel-Buttons:** „Alle an“ / „Alles aus“ schalten wie der Licht-Toggle
+  (`light.turn_on/turn_off`, für gemischte manuelle Listen
+  `homeassistant.turn_on/turn_off`); „Alle auf“ / „Alle zu“ nutzen
+  `cover.open_cover` / `cover.close_cover` für alle Rollläden mit passender
+  Fähigkeit.
+- **Einklappen der Karte** (collapsible) ist bewusst nicht umgesetzt.
 - **Szenen:** sortiert nach Name; Tap-Feedback nur kurz (Animation), keine
   dauerhafte Hervorhebung.
 - **Pflanzen ohne Problem** werden mit grünem Symbol auf neutralem Grund

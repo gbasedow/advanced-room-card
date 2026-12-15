@@ -32,7 +32,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.4.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -68,6 +68,8 @@ interface StatusItem {
   kind: "chip" | "tile";
   /** Status line of a tile (only shown with show_tile_status). */
   status?: string;
+  /** Coloured tile background (plant problem). */
+  background?: string;
   icon: string;
   /** CSS colour expression used for "tint" / "active". */
   color?: string;
@@ -81,9 +83,19 @@ interface StatusItem {
   onHold: () => void;
 }
 
-interface DialogState {
+/** Groups that can be shown as in-card selection list. */
+type ListGroup = Exclude<keyof RoomEntities, "scenes">;
+
+/** Groups whose list rows switch the single entity (SPEC.md). */
+const SWITCHABLE = new Set<ListGroup>(["lights", "covers"]);
+
+/** Inset of the overlay panel and maximum card height while it is open. */
+const OVERLAY_INSET = 8;
+const OVERLAY_MAX_HEIGHT = 560;
+
+interface ListState {
+  group: ListGroup;
   title: string;
-  entityIds: string[];
 }
 
 const fireEvent = (node: HTMLElement, type: string, detail?: unknown): void => {
@@ -104,6 +116,9 @@ const COLORS = {
   coverOpen: "var(--advanced-room-card-cover-open-color, var(--info-color, #039be5))",
   plantProblem: "var(--advanced-room-card-plant-problem-color, var(--error-color, #db4437))",
   plantOk: "var(--advanced-room-card-plant-ok-color, var(--success-color, #43a047))",
+  // Theme error colour (light/dark aware), no hard-coded hex value.
+  plantProblemBackground:
+    "var(--advanced-room-card-plant-problem-background, var(--error-color, var(--red-color)))",
   headerIcon: "var(--advanced-room-card-icon-color, var(--primary-color))",
 };
 
@@ -111,12 +126,13 @@ export class AdvancedRoomCard extends LitElement {
   static properties = {
     hass: { attribute: false },
     _config: { state: true },
-    _dialog: { state: true },
+    _list: { state: true },
   };
 
   public hass?: HomeAssistant;
   private _config?: AdvancedRoomCardConfig;
-  private _dialog?: DialogState;
+  /** Currently opened in-card selection list. */
+  private _list?: ListState;
 
   private _gestures = new Map<ElementKey, Gesture>();
   private _idsMemo?: {
@@ -188,7 +204,7 @@ export class AdvancedRoomCard extends LitElement {
     this._idsMemo = undefined;
     this._roomMemo = undefined;
     this._trackedMemo = undefined;
-    this._dialog = undefined;
+    this._list = undefined;
   }
 
   public getCardSize(): number {
@@ -319,19 +335,21 @@ export class AdvancedRoomCard extends LitElement {
     fireEvent(this, "hass-more-info", { entityId });
   }
 
-  private _openList(entityIds: string[], title: string): void {
-    if (!entityIds.length) return;
-    this._dialog = { title, entityIds };
+  /** Opens the in-card selection overlay for a group (SPEC.md "Auswahllisten"). */
+  private _openList(group: ListGroup, title: string): void {
+    if (!this._room()[group].length) return;
+    this._list = { group, title };
   }
 
-  /** General tap principle: one entity → more-info, several → selection list. */
-  private _detailOrList(entityIds: string[], titleKey: StringKey): void {
-    if (!entityIds.length) return;
-    if (entityIds.length === 1) {
-      this._moreInfo(entityIds[0]);
+  /** General tap principle: one entity → more-info, several → in-card list. */
+  private _detailOrList(group: ListGroup, titleKey: StringKey): void {
+    const ids = this._room()[group];
+    if (!ids.length) return;
+    if (ids.length === 1) {
+      this._moreInfo(ids[0]);
       return;
     }
-    this._openList(entityIds, localize(this.hass, titleKey));
+    this._openList(group, localize(this.hass, titleKey));
   }
 
   private _haptic(): void {
@@ -339,43 +357,59 @@ export class AdvancedRoomCard extends LitElement {
   }
 
   /**
-   * Switches all lights of the group together: any on → all off, else all
-   * on. Manually added non-light entities (e.g. a switch) are switched via
-   * the generic homeassistant.turn_on / turn_off service.
+   * Switches all lights of the group on or off together. Manually added
+   * non-light entities (e.g. a switch) are switched via the generic
+   * homeassistant.turn_on / turn_off service.
    */
-  private _toggleLights(room: RoomEntities): void {
+  private _setLights(on: boolean): void {
     const hass = this.hass!;
-    const available = room.lights.filter((id) => isAvailable(hass.states[id]));
+    const available = this._room().lights.filter((id) => isAvailable(hass.states[id]));
     if (!available.length) return;
-    const service = anyLightOn(hass, available) ? "turn_off" : "turn_on";
     const domain = available.every((id) => id.startsWith("light.")) ? "light" : "homeassistant";
     this._haptic();
-    void hass.callService(domain, service, {}, { entity_id: available });
+    void hass.callService(domain, on ? "turn_on" : "turn_off", {}, { entity_id: available });
   }
 
-  private _toggleCovers(room: RoomEntities): void {
+  /** Toggle tap on the light tile: any on → all off, else all on. */
+  private _toggleLights(): void {
     const hass = this.hass!;
-    const available = room.covers
-      .filter((id) => id.startsWith("cover."))
-      .map((id) => hass.states[id])
-      .filter((s): s is HassEntity => isAvailable(s));
-    if (!available.length) return;
+    const available = this._room().lights.filter((id) => isAvailable(hass.states[id]));
+    this._setLights(!anyLightOn(hass, available));
+  }
 
-    const close = anyCoverOpen(
-      hass,
-      available.map((s) => s.entity_id),
-    );
-    const feature = close ? COVER_SUPPORT_CLOSE : COVER_SUPPORT_OPEN;
-    const targets = available
+  /** Opens or closes all covers of the group that support the action. */
+  private _setCovers(open: boolean): void {
+    const hass = this.hass!;
+    const feature = open ? COVER_SUPPORT_OPEN : COVER_SUPPORT_CLOSE;
+    const targets = this._room()
+      .covers.filter((id) => id.startsWith("cover."))
+      .map((id) => hass.states[id])
+      .filter((s): s is HassEntity => isAvailable(s))
       .filter((s) => {
         const features = s.attributes.supported_features;
         return features === undefined || (features & feature) !== 0;
       })
       .map((s) => s.entity_id);
     if (!targets.length) return;
-
     this._haptic();
-    void hass.callService("cover", close ? "close_cover" : "open_cover", {}, { entity_id: targets });
+    void hass.callService("cover", open ? "open_cover" : "close_cover", {}, { entity_id: targets });
+  }
+
+  /** Toggle tap on the cover tile: any not fully closed → all close, else all open. */
+  private _toggleCovers(): void {
+    const hass = this.hass!;
+    const covers = this._room().covers.filter((id) => id.startsWith("cover."));
+    this._setCovers(!anyCoverOpen(hass, covers));
+  }
+
+  /** Row tap in a switchable list: toggles this one entity. */
+  private _toggleEntity(entityId: string): void {
+    const hass = this.hass!;
+    if (!isAvailable(hass.states[entityId])) return;
+    const domain = entityId.split(".", 1)[0];
+    const service = domain === "light" || domain === "cover" ? domain : "homeassistant";
+    this._haptic();
+    void hass.callService(service, "toggle", {}, { entity_id: entityId });
   }
 
   private _activateScene(ev: Event, entityId: string): void {
@@ -404,13 +438,21 @@ export class AdvancedRoomCard extends LitElement {
     }
   }
 
-  private _color(key: "light_color" | "climate_color" | "window_color" | "cover_color" | "plant_color") {
+  private _color(
+    key:
+      | "light_color"
+      | "climate_color"
+      | "window_color"
+      | "cover_color"
+      | "plant_color"
+      | "plant_problem_color",
+  ) {
     return computeCssColor(this._config?.[key]);
   }
 
   /** Selection-list tap for sensor chips: one entity → details, several → list. */
   private _sensorTap(key: "temperature" | "humidity" | "power"): () => void {
-    return () => this._detailOrList(this._room()[key], key);
+    return () => this._detailOrList(key, key);
   }
 
   /** "2/3 an" for groups with several entities, else the single-state text. */
@@ -504,15 +546,15 @@ export class AdvancedRoomCard extends LitElement {
         key: "window",
         kind: "chip",
         icon: open ? "mdi:window-open-variant" : "mdi:window-closed-variant",
-        // window_color replaces both state colours with one fixed colour.
+        // window_color only replaces the "open" colour; closed stays neutral.
         color: custom ?? COLORS.windowOpen,
-        emphasis: open ? "active" : custom ? "tint" : "none",
+        emphasis: open ? "active" : "none",
         label: t("window"),
         stateText: t(open ? "windows_open" : "windows_closed"),
         value,
         holdEnabled: false,
-        onTap: () => this._detailOrList(this._room().windows, "window"),
-        onHold: () => this._detailOrList(this._room().windows, "window"),
+        onTap: () => this._detailOrList("windows", "window"),
+        onHold: () => this._detailOrList("windows", "window"),
       });
     }
 
@@ -547,8 +589,8 @@ export class AdvancedRoomCard extends LitElement {
         status: this._countText(onCount, room.lights.length, t(on ? "state_on" : "state_off"), "count_on"),
         holdEnabled: toggle,
         onTap: () =>
-          toggle ? this._toggleLights(this._room()) : this._detailOrList(this._room().lights, "light"),
-        onHold: () => this._detailOrList(this._room().lights, "light"),
+          toggle ? this._toggleLights() : this._detailOrList("lights", "light"),
+        onHold: () => this._detailOrList("lights", "light"),
       });
     }
 
@@ -579,8 +621,8 @@ export class AdvancedRoomCard extends LitElement {
         stateText: [value, t(heating ? "heating" : "not_heating")].filter(Boolean).join(" · "),
         status: value,
         holdEnabled: false,
-        onTap: () => this._detailOrList(this._room().climates, "climate"),
-        onHold: () => this._detailOrList(this._room().climates, "climate"),
+        onTap: () => this._detailOrList("climates", "climate"),
+        onHold: () => this._detailOrList("climates", "climate"),
       });
     }
 
@@ -606,8 +648,8 @@ export class AdvancedRoomCard extends LitElement {
         ),
         holdEnabled: toggle,
         onTap: () =>
-          toggle ? this._toggleCovers(this._room()) : this._detailOrList(this._room().covers, "cover"),
-        onHold: () => this._detailOrList(this._room().covers, "cover"),
+          toggle ? this._toggleCovers() : this._detailOrList("covers", "tile_cover"),
+        onHold: () => this._detailOrList("covers", "tile_cover"),
       });
     }
 
@@ -620,9 +662,12 @@ export class AdvancedRoomCard extends LitElement {
         key: "plant",
         kind: "tile",
         icon: problem ? "mdi:flower-outline" : "mdi:flower",
-        // plant_color replaces green and the warning colour.
+        // plant_color replaces green and the warning colour (icon / text).
         color: custom ?? (problem ? COLORS.plantProblem : COLORS.plantOk),
-        emphasis: problem ? "active" : "tint",
+        emphasis: "tint",
+        // Problem: the tile itself gets a coloured background
+        // (plant_problem_color, default: theme error colour).
+        background: problem ? (this._color("plant_problem_color") ?? COLORS.plantProblemBackground) : undefined,
         label: t("plant"),
         stateText: t(problem ? "plants_problem" : "plants_ok"),
         status: this._countText(
@@ -632,15 +677,15 @@ export class AdvancedRoomCard extends LitElement {
           "count_problem",
         ),
         holdEnabled: false,
-        onTap: () => this._detailOrList(this._room().plants, "plant"),
-        onHold: () => this._detailOrList(this._room().plants, "plant"),
+        onTap: () => this._detailOrList("plants", "plant"),
+        onHold: () => this._detailOrList("plants", "plant"),
       });
     }
 
     // "More entities" – always a selection list, no status line.
     if (room.extra.length) {
       const name = config.extra_button_name?.trim() || t("extra_default");
-      const open = () => this._openList(this._room().extra, name);
+      const open = () => this._openList("extra", name);
       items.push({
         key: "extra",
         kind: "tile",
@@ -688,8 +733,13 @@ export class AdvancedRoomCard extends LitElement {
           `;
     return html`
       <div
-        class="${item.kind} ${item.emphasis} ${item.key}"
-        style=${item.color ? `--item-color: ${item.color}` : ""}
+        class="${item.kind} ${item.emphasis} ${item.key} ${item.background ? "has-bg" : ""}"
+        style=${[
+          item.color ? `--item-color: ${item.color}` : "",
+          item.background ? `--tile-bg-color: ${item.background}` : "",
+        ]
+          .filter(Boolean)
+          .join("; ")}
         role="button"
         tabindex="0"
         title=${title}
@@ -735,81 +785,185 @@ export class AdvancedRoomCard extends LitElement {
     `;
   }
 
-  private _renderDialog(): TemplateResult | typeof nothing {
-    if (!this._dialog) return nothing;
+  // ------------------------------------------------------- in-card overlay
+
+  /** Value shown at the end of a list row. */
+  private _rowValue(group: ListGroup, stateObj: HassEntity | undefined): string {
     const hass = this.hass!;
+    if (!stateObj) return "";
+    if (group === "plants") {
+      // Soil moisture instead of plain OK / problem (SPEC.md "Pflanzen").
+      const moisture = Number(stateObj.attributes.moisture);
+      if (stateObj.attributes.moisture !== null && stateObj.attributes.moisture !== undefined &&
+        stateObj.attributes.moisture !== "" && Number.isFinite(moisture)) {
+        return `${this._formatNumber(moisture, 0)} %`;
+      }
+      return localize(hass, stateObj.state === "problem" ? "state_problem" : "state_ok");
+    }
+    if (group === "climates") {
+      const target = climateTarget(hass, [stateObj.entity_id]);
+      const unit = hass.config?.unit_system?.temperature ?? "°C";
+      if (target?.value !== undefined) return `${this._formatNumber(target.value, 1)} ${unit}`;
+      if (target?.low !== undefined && target.high !== undefined) {
+        return `${this._formatNumber(target.low, 1)}–${this._formatNumber(target.high, 1)} ${unit}`;
+      }
+    }
+    const unit = stateObj.attributes.unit_of_measurement;
+    return (
+      hass.formatEntityState?.(stateObj) ??
+      (unit && isAvailable(stateObj) ? `${stateObj.state} ${unit}` : stateObj.state)
+    );
+  }
+
+  /** Whether a row is highlighted (light on, cover open, window open, …). */
+  private _rowActive(group: ListGroup, stateObj: HassEntity | undefined): boolean {
+    if (!stateObj || !isAvailable(stateObj)) return false;
+    switch (group) {
+      case "lights":
+        return stateObj.state === "on";
+      case "covers":
+        return stateObj.state !== "closed";
+      case "windows":
+        return stateObj.state === "on" || stateObj.state === "open";
+      case "plants":
+        return stateObj.state === "problem";
+      case "climates":
+        return stateObj.attributes.hvac_action === "heating";
+      default:
+        return false;
+    }
+  }
+
+  private _rowColor(group: ListGroup): string | undefined {
+    switch (group) {
+      case "lights":
+        return this._color("light_color") ?? COLORS.light;
+      case "covers":
+        return this._color("cover_color") ?? COLORS.coverOpen;
+      case "windows":
+        return this._color("window_color") ?? COLORS.windowOpen;
+      case "plants":
+        return this._color("plant_color") ?? COLORS.plantProblem;
+      case "climates":
+        return this._color("climate_color") ?? COLORS.heating;
+      default:
+        return undefined;
+    }
+  }
+
+  private _renderOverlay(): TemplateResult | typeof nothing {
+    if (!this._list) return nothing;
+    const hass = this.hass!;
+    const { group, title } = this._list;
+    const ids = this._room()[group];
+    if (!ids.length) return nothing;
+    const switchable = SWITCHABLE.has(group);
+    const t = (key: StringKey) => localize(hass, key);
+    const color = this._rowColor(group);
+
     return html`
-      <dialog
-        class="select-dialog"
-        aria-label=${this._dialog.title}
-        @close=${this._onDialogClose}
-        @cancel=${this._onDialogClose}
-        @click=${this._onDialogClick}
-      >
-        <div class="dialog-content" tabindex="-1" autofocus>
-          <div class="dialog-header">
-            <span class="dialog-title">${this._dialog.title}</span>
-            <button class="dialog-close" title=${localize(hass, "close")} @click=${this._closeDialog}>
+      <div class="overlay" @click=${this._onBackdropClick} @keydown=${this._onOverlayKeydown}>
+        <div class="panel" role="dialog" aria-modal="true" aria-label=${title} tabindex="-1">
+          <div class="panel-header">
+            <span class="panel-title">${title}</span>
+            <button class="panel-close" title=${t("close")} aria-label=${t("close")} @click=${this._closeList}>
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </div>
-          <ul class="dialog-list" aria-label=${localize(hass, "choose")}>
-            ${this._dialog.entityIds.map((id) => {
+          <ul class="panel-list">
+            ${ids.map((id) => {
               const stateObj = hass.states[id];
-              // Name and current value (incl. unit) of every entry – SPEC.md
-              // requires this explicitly for the power list.
-              const unit = stateObj?.attributes.unit_of_measurement;
-              const stateText = stateObj
-                ? (hass.formatEntityState?.(stateObj) ??
-                  (unit && isAvailable(stateObj) ? `${stateObj.state} ${unit}` : stateObj.state))
-                : "";
+              const name = entityName(hass, id);
+              const active = this._rowActive(group, stateObj);
               return html`
-                <li>
-                  <button class="dialog-item" @click=${() => this._selectFromDialog(id)}>
-                    <ha-state-icon
-                      .hass=${hass}
-                      .stateObj=${stateObj}
-                      .state=${stateObj}
-                    ></ha-state-icon>
-                    <span class="item-name">${entityName(hass, id)}</span>
-                    <span class="item-state">${stateText}</span>
+                <li class="row ${active ? "active" : ""}" style=${color ? `--item-color: ${color}` : ""}>
+                  <button
+                    class="row-main"
+                    ?disabled=${switchable && !isAvailable(stateObj)}
+                    @click=${() => (switchable ? this._toggleEntity(id) : this._moreInfo(id))}
+                  >
+                    <ha-state-icon .hass=${hass} .stateObj=${stateObj} .state=${stateObj}></ha-state-icon>
+                    <span class="row-name">${name}</span>
+                    <span class="row-state">${this._rowValue(group, stateObj)}</span>
+                  </button>
+                  <button
+                    class="row-info"
+                    title=${t("details")}
+                    aria-label=${`${t("details")}: ${name}`}
+                    @click=${() => this._moreInfo(id)}
+                  >
+                    <ha-icon icon="mdi:information-outline"></ha-icon>
                   </button>
                 </li>
               `;
             })}
           </ul>
+          ${switchable
+            ? html`
+                <div class="panel-hint">${t("tap_toggles_single")}</div>
+                <div class="panel-actions">
+                  ${group === "lights"
+                    ? html`
+                        <button class="panel-action" @click=${() => this._setLights(true)}>${t("all_on")}</button>
+                        <button class="panel-action" @click=${() => this._setLights(false)}>${t("all_off")}</button>
+                      `
+                    : html`
+                        <button class="panel-action" @click=${() => this._setCovers(true)}>${t("all_open")}</button>
+                        <button class="panel-action" @click=${() => this._setCovers(false)}>${t("all_close")}</button>
+                      `}
+                </div>
+              `
+            : nothing}
         </div>
-      </dialog>
+      </div>
     `;
   }
 
+  /**
+   * The overlay lives inside the card. If the card is lower than the panel
+   * needs, the card grows while the overlay is open (capped, then the list
+   * scrolls) and returns to its natural height afterwards.
+   */
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has("_dialog") && this._dialog) {
-      const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.select-dialog");
-      if (dialog && !dialog.open) dialog.showModal();
+    const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
+    if (!card) return;
+    const panel = this.renderRoot.querySelector<HTMLElement>(".panel");
+    if (!panel) {
+      if (card.style.minHeight) card.style.minHeight = "";
+      return;
+    }
+    // Natural height of the panel: the list may be shrunk (it scrolls), so
+    // its scrollHeight is used instead of its current height.
+    const natural = Array.from(panel.children).reduce(
+      (sum, el) =>
+        sum + (el.classList.contains("panel-list") ? el.scrollHeight : (el as HTMLElement).offsetHeight),
+      0,
+    );
+    const needed = Math.min(natural + 2 * OVERLAY_INSET, OVERLAY_MAX_HEIGHT);
+    const target = `${Math.ceil(needed)}px`;
+    if (card.style.minHeight !== target) card.style.minHeight = target;
+    if (changed.has("_list") && !changed.get("_list")) {
+      // Freshly opened: move focus into the panel so Escape works.
+      panel.focus({ preventScroll: true });
     }
   }
 
-  private _onDialogClose = (): void => {
-    this._dialog = undefined;
+  private _onBackdropClick = (ev: MouseEvent): void => {
+    // Only a click on the dimmed area itself (not inside the panel) closes.
+    if (ev.target === ev.currentTarget) this._closeList();
   };
 
-  private _onDialogClick = (ev: MouseEvent): void => {
-    // A click on the backdrop targets the <dialog> element itself.
-    if (ev.target === ev.currentTarget) this._closeDialog();
+  private _onOverlayKeydown = (ev: KeyboardEvent): void => {
+    if (ev.key === "Escape") {
+      ev.stopPropagation();
+      this._closeList();
+    }
   };
 
-  private _closeDialog = (): void => {
-    const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.select-dialog");
-    if (dialog?.open) dialog.close();
-    this._dialog = undefined;
+  private _closeList = (): void => {
+    this._list = undefined;
   };
-
-  private _selectFromDialog(entityId: string): void {
-    this._closeDialog();
-    this._moreInfo(entityId);
-  }
 
   protected render(): TemplateResult | typeof nothing {
     if (!this._config || !this.hass) return nothing;
@@ -855,8 +1009,8 @@ export class AdvancedRoomCard extends LitElement {
           ? html`<div class="tiles">${tiles.map((item) => this._renderItem(item, showStatus))}</div>`
           : nothing}
         ${this._shown("show_scenes") ? this._renderScenes(room.scenes) : nothing}
+        ${this._renderOverlay()}
       </ha-card>
-      ${this._renderDialog()}
     `;
   }
 }
