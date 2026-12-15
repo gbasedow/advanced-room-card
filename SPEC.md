@@ -228,7 +228,8 @@ eingeblendet wird:
   Bodenfeuchtigkeit in Prozent bei Pflanzen statt nur „OK“/„Problem“ –
   siehe Abschnitt „Pflanzen“), sowie ein eigener **Info-Button** (ⓘ) am
   Zeilenende, der den normalen Home-Assistant-Detaildialog (more-info)
-  dieser einzelnen Entität öffnet.
+  dieser einzelnen Entität öffnet (bei Pflanzen abweichend: der zugehörigen
+  Bodenfeuchte-Sensor-Entität – siehe Abschnitt „Pflanzen“).
 - **Tippen auf die Zeile selbst** (außerhalb des Info-Buttons):
   - Bei **schaltbaren** Gruppen (Licht, Rollladen) schaltet dies die
     einzelne Entität um (toggle) – Hinweistext unten im Panel: „Antippen
@@ -399,12 +400,25 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `scene_entities`.
 
-### Pflanzen (`plant.*`) – Kachel
+### Pflanzen (`plant.*`-Integration „Pflanzenmonitor“) – Kachel
+- **Datenquelle:** Jede Pflanze ist in Home Assistant über die „Plant“-
+  Integration eingerichtet (ein eigener Konfigurationseintrag je Pflanze,
+  z. B. „Porzellanpflanze 1“), die pro Pflanze u. a. eine `plant.*`-Entität
+  mit Gesamtzustand (`ok`/`problem`) **sowie** eine zugehörige
+  Bodenfeuchte-`sensor.*`-Entität (z. B.
+  `sensor.porzellanpflanze_buro_soil_moisture`, Prozentwert) erzeugt – beide
+  gehören zum selben Gerät. Die Karte ermittelt automatisch **alle**
+  Pflanzen-Geräte dieser Integration im konfigurierten Bereich (Bereich +
+  Label-Filter, wie bei den übrigen Elementen) oder, falls gesetzt, aus
+  `plant_entities` (Liste der `plant.*`-Entitäten; die zugehörige
+  Bodenfeuchte-Entität wird dann automatisch über das gemeinsame Gerät
+  aufgelöst).
 - Icon + Beschriftung „Pflanzen“, optional Statuszeile (z. B. „OK“/
   „Problem“).
 - Zustandsfarbe (Icon/Text): auffällig/Warnfarbe, sobald mindestens eine
-  Pflanze ein Problem meldet (Zustand `problem`), sonst neutral/grün – bzw.
-  `plant_color`, falls gesetzt.
+  Pflanze ein Problem meldet (Zustand `problem` der jeweiligen
+  `plant.*`-Entität), sonst neutral/grün – bzw. `plant_color`, falls
+  gesetzt.
 - **Kachel-Hintergrund bei Problem:** Zusätzlich zur Icon-/Textfarbe wird
   **nur die Pflanzen-Kachel selbst** (nicht die gesamte Karte) rot
   hinterlegt, sobald mindestens eine Pflanze ein Problem meldet. Die Farbe
@@ -415,13 +429,19 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   sich automatisch an helles/dunkles Theme anpasst. Ohne Problem bleibt der
   Kachel-Hintergrund wie bei den übrigen Kacheln (kein farbiger
   Hintergrund).
-- Tipp folgt dem allgemeinen Tap-Prinzip (eine Pflanze → Detaildialog;
-  mehrere → In-Card-Auswahlliste).
+- **Tipp-Verhalten (abweichend vom sonstigen allgemeinen Tap-Prinzip):**
+  Bei **genau einer** Pflanze öffnet der Tipp nicht den Detaildialog der
+  `plant.*`-Entität, sondern direkt den **Detaildialog der zugehörigen
+  Bodenfeuchte-Sensor-Entität** (`sensor.*_soil_moisture`). Bei **mehreren**
+  Pflanzen öffnet der Tipp die In-Card-Auswahlliste.
 - In der Auswahlliste (siehe „Auswahllisten (In-Card-Overlay)“) zeigt jede
   Zeile statt eines reinen „OK“/„Problem“-Texts die **aktuelle
-  Bodenfeuchtigkeit** der Pflanze in Prozent (Attribut `moisture` der
-  `plant.*`-Entität); ist der Wert nicht verfügbar, ersatzweise weiter
-  „OK“/„Problem“.
+  Bodenfeuchtigkeit** der Pflanze in Prozent (aktueller Wert der
+  zugehörigen `sensor.*_soil_moisture`-Entität, nicht das `moisture`-
+  Attribut); ist der Wert nicht verfügbar, ersatzweise weiter
+  „OK“/„Problem“ (Zustand der `plant.*`-Entität). Der **Info-Button** (ⓘ)
+  und ein Tippen auf die Zeile öffnen ebenfalls direkt den Detaildialog der
+  Bodenfeuchte-Sensor-Entität (nicht der `plant.*`-Entität).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `plant_entities`.
 
