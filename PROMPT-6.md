@@ -50,6 +50,30 @@ geöffnet, und die Liste zeigte das `moisture`-Attribut der
 Siehe SPEC.md, Abschnitt „Pflanzen (`plant.*`-Integration „Pflanzenmonitor“)
 – Kachel“, für den vollständigen, aktualisierten Text.
 
+### 3. Bugfix: Szenen-Buttons werden bei `unknown` fälschlich deaktiviert
+**Gefundener Fehler (reale Beobachtung im Testdashboard):** Eine Szene, die
+noch nie ausgelöst wurde, steht auf Zustand `unknown` – das ist bei
+`scene.*`-Entitäten der **normale Ausgangszustand** (ihr Zustand ist der
+Zeitstempel der letzten Aktivierung), kein Fehler- oder
+„nicht verfügbar“-Zustand. Die aktuelle `isAvailable()`-Prüfung
+(`src/data.ts`) behandelt `unknown` aber pauschal wie `unavailable` und
+deaktiviert dadurch den Szenen-Button (`?disabled=${!isAvailable(...)}` in
+`_renderScenes`, `src/advanced-room-card.ts`), was ihn – mangels eigener
+`:disabled`-Gestaltung in `src/styles.ts` – blass/heller in der
+Browser-Standard-Darstellung zeigt, statt normal wie bereits mindestens
+einmal ausgelöste Szenen.
+
+**Fix, nur für Szenen-Buttons:** Ein Szenen-Button wird nur noch
+deaktiviert, wenn die Entität **tatsächlich** `unavailable` ist oder gar
+keinen State-Objekt mehr hat (z. B. Entität entfernt) – **nicht** mehr
+allein wegen `unknown`. Für alle anderen Elementtypen (Licht, Thermostat,
+Fenster, Rollladen, Pflanzen, Leistung, Weitere Entitäten) bleibt die
+bisherige `isAvailable()`-Logik (sowohl `unknown` als auch `unavailable`
+gelten dort weiter als nicht verfügbar) unverändert – dort ist das
+korrekt, nur bei Szenen nicht.
+
+Siehe SPEC.md, Abschnitt „Szenen“, für den vollständigen Text.
+
 ## Betroffene Dateien (voraussichtlich)
 
 - `src/advanced-room-card.ts` – Bedingung für die Thermostat-Farbe ändern
@@ -57,9 +81,15 @@ Siehe SPEC.md, Abschnitt „Pflanzen (`plant.*`-Integration „Pflanzenmonitor�
   neue Hilfsfunktion, die zu einer `plant.*`-Entität über das gemeinsame
   Gerät die zugehörige `sensor.*_soil_moisture`-Entität findet, und deren
   Entity-ID statt der `plant.*`-Entity-ID für Detaildialog/Listenwert
-  verwendet.
+  verwendet; in `_renderScenes` die `disabled`-Bedingung für Szenen auf
+  „kein State-Objekt oder `unavailable`“ ändern (nicht mehr
+  `isAvailable()` direkt verwenden, bzw. eine eigene, szenenspezifische
+  Prüfung einführen, die `unknown` als verfügbar behandelt).
 - `src/data.ts` – ggf. Hilfsfunktion zur Geräte-/Entitäts-Auflösung
-  (Pflanze → zugehöriger Bodenfeuchte-Sensor).
+  (Pflanze → zugehöriger Bodenfeuchte-Sensor); ggf. neue Hilfsfunktion
+  `isSceneAvailable()` (oder ähnlich), die nur `unavailable`/fehlendes
+  State-Objekt als nicht verfügbar wertet, getrennt von der allgemeinen
+  `isAvailable()`.
 
 ## Abschluss
 

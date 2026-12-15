@@ -397,6 +397,17 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 - Keine Hervorhebung der zuletzt aktivierten Szene; alle Szenen-Buttons
   bleiben neutral dargestellt und werden höchstens kurz beim Tippen visuell
   hervorgehoben (Tap-Feedback), nicht dauerhaft.
+- **Bugfix: `unknown` ist bei Szenen kein „nicht verfügbar“.** Der Zustand
+  einer `scene.*`-Entität ist der Zeitstempel ihrer letzten Aktivierung;
+  solange eine Szene noch nie ausgelöst wurde, steht sie auf `unknown` –
+  das ist ihr **normaler Ausgangszustand**, kein Fehler. Ein Szenen-Button
+  darf deshalb **nicht** deaktiviert/blass dargestellt werden, wenn der
+  Zustand `unknown` ist. Deaktiviert wird ein Szenen-Button ausschließlich,
+  wenn die Entität tatsächlich `unavailable` ist oder gar nicht (mehr)
+  existiert. (Betrifft die allgemeine „nicht verfügbar“-Prüfung, die bisher
+  für alle Elementtypen einheitlich sowohl `unknown` als auch `unavailable`
+  als nicht verfügbar wertet – für Szenen ist das zu korrigieren, für alle
+  anderen Elementtypen bleibt es wie bisher.)
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `scene_entities`.
 
