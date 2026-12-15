@@ -35,7 +35,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.6.0";
+const CARD_VERSION = "1.7.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -525,18 +525,18 @@ export class AdvancedRoomCard extends LitElement {
 
     // Temperature – area sensor or temperature_entities (mean).
     if (this._shown("show_temperature") && room.temperature.length) {
+      // Always neutral: the heating highlight lives on the thermostat tile
+      // only (SPEC.md "Temperatur", round 8).
       const summary = summarizeSensors(hass, room.temperature);
-      const heating = anyClimateHeating(hass, room.climates);
       const unit = summary.unit ?? hass.config?.unit_system?.temperature ?? "°C";
       const value = summary.value !== undefined ? `${this._formatNumber(summary.value, 1)} ${unit}` : "–";
       items.push({
         key: "temperature",
         kind: "chip",
         icon: "mdi:thermometer",
-        color: COLORS.heating,
-        emphasis: heating ? "active" : "none",
+        emphasis: "none",
         label: t("temperature"),
-        stateText: heating ? `${value} · ${t("heating")}` : value,
+        stateText: value,
         value,
         holdEnabled: false,
         onTap: this._sensorTap("temperature"),
@@ -650,8 +650,9 @@ export class AdvancedRoomCard extends LitElement {
       heatingSensorAllows(hass, config.heating_sensor) &&
       room.climates.length
     ) {
-      // Highlight as soon as one thermostat is not off (hvac_mode != off);
-      // hvac_action only refines the accessible state text.
+      // Highlight only while one thermostat is actively heating
+      // (hvac_action: heating); hvac_mode only refines the accessible
+      // state text (on / off).
       const active = anyClimateActive(hass, room.climates);
       const heating = anyClimateHeating(hass, room.climates);
       const target = climateTarget(hass, room.climates);
@@ -668,7 +669,7 @@ export class AdvancedRoomCard extends LitElement {
         icon: "mdi:radiator",
         // climate_color is a fixed colour and replaces the highlight colour.
         color: custom ?? COLORS.heating,
-        emphasis: active ? "active" : custom ? "tint" : "none",
+        emphasis: heating ? "active" : custom ? "tint" : "none",
         label: t("tile_climate"),
         stateText: [value, t(heating ? "heating" : active ? "state_on" : "state_off")]
           .filter(Boolean)
@@ -888,7 +889,7 @@ export class AdvancedRoomCard extends LitElement {
       case "plants":
         return stateObj.state === "problem";
       case "climates":
-        return stateObj.state !== "off";
+        return stateObj.attributes.hvac_action === "heating";
       default:
         return false;
     }
