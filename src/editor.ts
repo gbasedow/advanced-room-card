@@ -21,6 +21,7 @@ const COLOR_FIELDS = [
   "window_color",
   "cover_color",
   "plant_color",
+  "plant_background_color",
   "plant_problem_color",
 ] as const;
 const SHOW_FIELDS = [
@@ -165,6 +166,7 @@ export class AdvancedRoomCardEditor extends LitElement {
               "window_color",
               "cover_color",
               "plant_color",
+              "plant_background_color",
               "plant_problem_color",
             ] as const
           ).map(

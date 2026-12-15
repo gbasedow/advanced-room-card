@@ -102,9 +102,12 @@ const EN = {
   "editor.cover_color.helper": "Replaces the blue shown while a cover is open.",
   "editor.plant_color": "Plant colour",
   "editor.plant_color.helper": "Fixed icon / text colour; replaces the green and the warning colour.",
+  "editor.plant_background_color": "Plant background",
+  "editor.plant_background_color.helper":
+    "Background of the plant tile while all plants are OK. Empty: green of the theme.",
   "editor.plant_problem_color": "Plant problem background",
   "editor.plant_problem_color.helper":
-    "Background of the plant tile while at least one plant reports a problem. Empty: error colour of the theme.",
+    "Background of the plant tile while at least one plant reports a problem (replaces the plant background). Empty: error colour of the theme.",
   // editor: manual entities
   "editor.entities.helper":
     "If entities are selected here, they completely replace the automatic detection for this element. The label filter does not apply to them.",
@@ -230,9 +233,12 @@ const DE: Record<StringKey, string> = {
   "editor.cover_color.helper": "Ersetzt das Blau, solange ein Rollladen offen ist.",
   "editor.plant_color": "Farbe Pflanzen",
   "editor.plant_color.helper": "Feste Icon-/Textfarbe; ersetzt Grün und Warnfarbe.",
+  "editor.plant_background_color": "Hintergrund Pflanzen",
+  "editor.plant_background_color.helper":
+    "Hintergrund der Pflanzen-Kachel, solange alle Pflanzen in Ordnung sind. Leer: Grün des Themes.",
   "editor.plant_problem_color": "Hintergrund bei Pflanzenproblem",
   "editor.plant_problem_color.helper":
-    "Hintergrund der Pflanzen-Kachel, solange mindestens eine Pflanze ein Problem meldet. Leer: Fehlerfarbe des Themes.",
+    "Hintergrund der Pflanzen-Kachel, solange mindestens eine Pflanze ein Problem meldet (ersetzt dann den Pflanzen-Hintergrund). Leer: Fehlerfarbe des Themes.",
   "editor.entities.helper":
     "Sind hier Entitäten ausgewählt, ersetzen sie die automatische Ermittlung für dieses Element vollständig. Der Label-Filter wirkt nicht auf sie.",
   "editor.light_entities": "Lichter",
