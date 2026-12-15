@@ -45,9 +45,9 @@ Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-B
 | Leistung | Chip | alle `sensor.*` des Bereichs mit `device_class: power` (ersatzweise Einheit „W“), abzüglich Label-Filter | Summe in Watt, neutral | eine Quelle → Detaildialog, mehrere → Auswahl mit Name **und aktuellem Wert** |
 | Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe (bzw. `window_color`), sobald mindestens eines offen ist, geschlossen immer neutral | Detail/Auswahl |
 | Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
-| Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, solange ein Thermostat heizt (`hvac_action: heating`) | Detail/Auswahl |
+| Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, sobald mindestens ein Thermostat nicht ausgeschaltet ist (`hvac_mode` ≠ `off`, egal ob es gerade heizt) | Detail/Auswahl |
 | Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
-| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; bei Zustand `problem` farbige Kachelfläche (`plant_problem_color`, Standard: Fehlerfarbe des Themes), sonst grünes Symbol | Detail/Liste; in der Liste Bodenfeuchte in % |
+| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; bei Zustand `problem` farbige Kachelfläche (`plant_problem_color`, Standard: Fehlerfarbe des Themes), sonst grünes Symbol | eine Pflanze → Detaildialog des Bodenfeuchte-Sensors, mehrere → Liste mit Bodenfeuchte in % |
 | Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Liste |
 | Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen | aktiviert die Szene (`scene.turn_on`) |
 
@@ -71,8 +71,10 @@ abgedunkelt.
 - **Alle anderen Gruppen** (Temperatur, Luftfeuchtigkeit, Leistung, Fenster,
   Thermostat, Pflanzen, Weitere): Ein Tipp auf die Zeile öffnet den
   Detaildialog.
-- **Pflanzen:** Die Zeile zeigt das Attribut `moisture` in Prozent; fehlt es,
-  „OK“ bzw. „Problem“. Die Kachel selbst zeigt weiterhin „OK“ / „Problem“.
+- **Pflanzen:** Die Zeile zeigt den aktuellen Wert des zugehörigen
+  Bodenfeuchte-Sensors (`sensor.*_soil_moisture`) in Prozent; ist er nicht
+  verfügbar, „OK“ bzw. „Problem“. Zeilentipp und ⓘ öffnen den Detaildialog
+  dieses Sensors, nicht den der `plant.*`-Entität. Die Kachel selbst zeigt weiterhin „OK“ / „Problem“.
 - **Thermostat:** Die Zeile zeigt die Solltemperatur.
 - Schließen per ×, Tipp auf die abgedunkelte Karte, erneutem Tipp auf das
   auslösende Element (es liegt unter der abgedunkelten Fläche) oder Escape.
@@ -216,7 +218,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.4.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.5.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -232,7 +234,7 @@ oder per card-mod überschreiben:
 | Variable | Verwendung |
 |---|---|
 | `--advanced-room-card-light-color` | Licht an |
-| `--advanced-room-card-heating-color` | Thermostat heizt |
+| `--advanced-room-card-heating-color` | Thermostat nicht aus / Temperatur-Chip beim Heizen |
 | `--advanced-room-card-window-open-color` | Fenster offen |
 | `--advanced-room-card-cover-open-color` | Rollladen offen |
 | `--advanced-room-card-plant-problem-color` | Pflanze mit Problem (Symbol) |
@@ -282,8 +284,8 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   das Symbol neutral, damit der Status erkennbar bleibt (SPEC.md beschreibt
   das ausdrücklich für Licht, Rollladen ist analog umgesetzt).
   `window_color` wirkt ebenso nur im Zustand „offen“. `climate_color` ist
-  eine feste Farbe (Symbol immer in dieser Farbe, beim Heizen zusätzlich
-  eingefärbte Fläche). `plant_color` ersetzt Grün bzw. die Warnfarbe des
+  eine feste Farbe (Symbol immer in dieser Farbe, bei nicht ausgeschaltetem
+  Thermostat zusätzlich eingefärbte Fläche). `plant_color` ersetzt Grün bzw. die Warnfarbe des
   Pflanzen-Symbols; die Kachelfläche bei Problem steuert
   `plant_problem_color`.
 - **Manuelle Entitäten anderer Domains:** Schalter u. ä. in
@@ -328,6 +330,18 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   `cover.open_cover` / `cover.close_cover` für alle Rollläden mit passender
   Fähigkeit.
 - **Einklappen der Karte** (collapsible) ist bewusst nicht umgesetzt.
+- **Pflanze → Bodenfeuchte-Sensor:** Aufgelöst über das Gerät der
+  `plant.*`-Entität (Entitätsregistrierung, `device_id`): Unter den
+  `sensor.*`-Entitäten desselben Geräts gewinnt die mit `device_class:
+  moisture`. Nur wenn das Gerät keine oder mehrere solche hat, entscheidet
+  innerhalb dieses Geräts die Entity-ID (`…_soil_moisture`, dann
+  `…moisture…`). Hat die Pflanze kein Gerät oder keinen solchen Sensor,
+  öffnet der Tipp ersatzweise den Detaildialog der `plant.*`-Entität, und
+  die Liste zeigt „OK“/„Problem“. Das gilt auch für `plant_entities`.
+- **Thermostat-Zeilen** in der Liste sind hervorgehoben, wenn das
+  Thermostat nicht aus ist (wie die Kachel). Der Temperatur-Chip bleibt
+  dagegen an aktives Heizen (`hvac_action: heating`) gebunden, wie in
+  SPEC.md beschrieben. Nicht verfügbare Thermostate zählen nicht als „an“.
 - **Szenen:** sortiert nach Name; Tap-Feedback nur kurz (Animation), keine
   dauerhafte Hervorhebung.
 - **Pflanzen ohne Problem** werden mit grünem Symbol auf neutralem Grund
