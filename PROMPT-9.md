@@ -1,67 +1,87 @@
-# Runde 9: Tipp-/Gesten-Verhalten bei Licht und Rollladen überarbeitet
+# Runde 9: Tipp-Verhalten bei Licht/Rollladen (mehrere Geräte) + neue Kopfbereich-Aktionen
 
-Siehe `SPEC.md` für den vollständigen, aktuellen Stand. Diese Runde ändert
-ausschließlich das Tap-/Gesten-Verhalten der Licht- und Rollladen-Kachel
-(Abschnitte „Licht (`light.*`) – Kachel“ und „Rollladen (`cover.*`) –
-Kachel“ in `SPEC.md`). Alles andere bleibt unverändert.
+Siehe `SPEC.md` für den vollständigen, aktuellen Stand. Diese Runde hat zwei
+unabhängige Teile: (1) eine Anpassung am Tap-Verhalten der Licht- und
+Rollladen-Kachel, (2) eine neue, konfigurierbare Tippaktion für das
+Kopf-Icon/den Kartentitel. Alles andere bleibt unverändert.
 
-## Ausgangslage (bisheriges Verhalten)
+## Teil 1: Licht/Rollladen – Tipp bei mehreren Geräten öffnet jetzt die Liste
 
-- `light_tap_action`/`cover_tap_action: toggle` (Standard): Ein einfacher
-  Tipp schaltet immer **alle** Lampen/Rollläden der Gruppe gemeinsam um,
-  unabhängig von der Anzahl. Langes Drücken/Doppelklick öffnet bei genau
-  einer Entität deren Detaildialog, bei mehreren die In-Card-Auswahlliste.
-- `light_tap_action`/`cover_tap_action: list`: Ein einfacher Tipp folgt dem
-  allgemeinen Tap-Prinzip (bei einer Entität Detaildialog, bei mehreren
-  Auswahlliste). Kein gemeinsames Schalten per Geste vorgesehen.
+Betrifft die Abschnitte „Licht (`light.*`) – Kachel“ und „Rollladen
+(`cover.*`) – Kachel“ in `SPEC.md`.
 
-## Neues Verhalten (diese Runde)
+**Ausgangslage (bisher):** Bei `light_tap_action`/`cover_tap_action: toggle`
+(Standard) schaltet ein einfacher Tipp immer **alle** Lampen/Rollläden der
+Gruppe gemeinsam um, unabhängig von der Anzahl. Langes Drücken/Doppelklick
+öffnet bei genau einer Entität deren Detaildialog, bei mehreren die
+In-Card-Auswahlliste.
 
-### 1. `toggle`: bei mehreren Entitäten öffnet der Tipp jetzt die Liste statt zu schalten
-
-Bisher hat ein einfacher Tipp bei `toggle` **immer** alle Lampen/Rollläden
-gemeinsam geschaltet, auch wenn mehrere in der Gruppe sind. Das wird
-umgedreht:
+**Neu:**
 
 - Genau **eine** Lampe/ein Rollladen: Tipp schaltet weiterhin direkt um
-  (unverändert).
+  (unverändert). Langes Drücken/Doppelklick öffnet weiterhin deren
+  Detaildialog (unverändert).
 - **Mehrere** Lampen/Rollläden: Ein einfacher Tipp schaltet **nicht mehr**
   alle gemeinsam, sondern öffnet stattdessen die In-Card-Auswahlliste
-  (dieselbe Liste wie bei `list`). Innerhalb der Liste kann weiterhin
-  einzeln geschaltet werden oder über die vorhandenen Sammel-Buttons („Alle
-  an“/„Alle aus“ bzw. „Alle auf“/„Alle zu“) alle gemeinsam.
+  (dieselbe Liste wie bei `list`). Langes Drücken/Doppelklick öffnet bei
+  mehreren weiterhin ebenfalls diese Liste – **unverändert**, schaltet bei
+  `toggle` **nicht** alle gemeinsam.
 
-### 2. Langes Drücken/Doppelklick schalten jetzt alle gemeinsam (bei beiden Einstellungen)
+**Wichtig – Abgrenzung zu `light_tap_action`/`cover_tap_action: list`:** Bei
+`list` gilt weiterhin (wie in der vorherigen Fassung von Runde 9 geplant):
+Tipp folgt dem allgemeinen Tap-Prinzip (Detail/Auswahl), und zusätzlich
+schalten langes Drücken **oder** Doppelklick unabhängig von der Anzahl alle
+Lampen/Rollläden der Gruppe gemeinsam um. **Dieses Gemeinsam-Schalten per
+Geste gilt ausschließlich bei `list`, nicht bei `toggle`.** Das war in der
+ursprünglichen Fassung dieses Prompts irrtümlich auch für `toggle`
+vorgesehen – falls das bereits so umgesetzt wurde, bitte für `toggle`
+zurücknehmen (langes Drücken/Doppelklick öffnet dort bei mehreren Geräten
+nur die Liste, schaltet aber nicht alle gemeinsam).
 
-Sowohl bei `toggle` (im Mehrere-Entitäten-Fall) als auch bei `list` gilt ab
-sofort einheitlich: **Langes Drücken oder Doppelklick** (beide Gesten lösen
-dieselbe Aktion aus) schalten alle Lampen bzw. alle Rollläden der Gruppe
-gemeinsam um – bei Licht also „alle an“/„alle aus“ je nach aktuellem
-Gesamtstatus, bei Rollladen „alle auf“/„alle zu“ je nach aktuellem
-Gesamtstatus. Das ist die **Umkehrung** des bisherigen Verhaltens: bisher
-öffnete Langdrücken/Doppelklick die Liste (zusätzlich zum Tipp), jetzt löst
-es stattdessen das gemeinsame Schalten aus, während der Tipp die Liste öffnet
-bzw. (bei einer Entität) direkt schaltet.
+**Ergebnis:** Bei mehreren Geräten unterscheiden sich `toggle` und `list` nur
+noch im Verhalten von langem Drücken/Doppelklick (`toggle`: öffnet die
+Liste; `list`: schaltet alle gemeinsam) – der Tipp selbst öffnet bei beiden
+Einstellungen die Liste. Bei genau einem Gerät bleibt der bekannte
+Unterschied bestehen (`toggle`: Tipp schaltet direkt; `list`: Tipp öffnet
+den Detaildialog).
 
-### Ergebnis: `toggle` und `list` unterscheiden sich nur noch bei genau einer Entität
+Die Felder `light_tap_action`/`cover_tap_action` bleiben unverändert
+erhalten.
 
-- Genau **eine** Lampe/ein Rollladen:
-  - `toggle`: Tipp schaltet direkt um.
-  - `list`: Tipp öffnet den Detaildialog.
-  - Langes Drücken/Doppelklick schalten bei beiden Einstellungen die (einzige)
-    Entität um – entspricht hier demselben Effekt wie das einzelne
-    Umschalten.
-- **Mehrere** Lampen/Rollläden: `toggle` und `list` verhalten sich **identisch**
-  – Tipp öffnet die In-Card-Auswahlliste, langes Drücken/Doppelklick schaltet
-  alle gemeinsam.
+## Teil 2: Neue Tippaktionen für Kopf-Icon und Kartentitel
 
-Die Einstellung `light_tap_action`/`cover_tap_action` bleibt als Feld
-erhalten (keine Entfernung aus Editor/Typen), auch wenn sich `toggle` und
-`list` bei mehreren Entitäten jetzt gleich verhalten – der Unterschied bleibt
-bei genau einer Entität bestehen.
+Betrifft den Kopfbereich (Abschnitt „Layout“, Punkt 1) und drei neue
+Konfigurationsfelder.
+
+- Icon und Titel (Kartenname) teilen sich **eine gemeinsame** Tippaktion für
+  einfachen Tipp – **kein** separates Verhalten für Icon vs. Titel.
+- Drei neue, unabhängig voneinander konfigurierbare Felder, jeweils im
+  üblichen Home-Assistant-Aktionsschema (wie `tap_action`/
+  `double_tap_action`/`hold_action` bei nativen Karten):
+  - `header_tap_action` – einfacher Tipp
+  - `header_double_tap_action` – Doppelklick
+  - `header_hold_action` – langes Drücken
+- Verfügbare Aktionstypen je Feld:
+  - `none` (Standard, keine Aktion – entspricht dem bisherigen Verhalten
+    ohne jegliche Reaktion auf Tipp/Doppelklick/Langdrücken)
+  - `navigate` – Navigation zu einem Dashboard/einer Ansicht (Pfad
+    konfigurierbar)
+  - `more-info` – Detaildialog einer frei wählbaren Entität (Entity-Picker)
+  - `toggle` – eine frei wählbare Entität umschalten (Entity-Picker)
+  - `perform-action` – eine beliebige Home-Assistant-Aktion/einen Service
+    ausführen (z. B. Skript oder Szene), mit Ziel-Entität/-Daten
+    konfigurierbar
+- Im visuellen Editor: drei Aktions-Picker (z. B. `ha-selector` vom Typ
+  `ui_action`, wie bei anderen Karten für `tap_action` üblich) in einer
+  eigenen Editor-Gruppe „Kopfbereich-Aktionen“, mit Hinweistext, dass sie für
+  Icon und Titel gemeinsam gelten.
+- `src/types.ts`: drei neue optionale Config-Felder vom üblichen
+  Action-Config-Typ (wie ihn Home Assistant für `tap_action` etc. verwendet).
+- Standard für alle drei: keine Aktion gesetzt → Kopfbereich reagiert wie
+  bisher nicht auf Tipp/Doppelklick/Langdrücken.
 
 ## Nicht umsetzen
 - Keine Änderungen an Fenster, Thermostat, Pflanzen, Szenen, Temperatur/
   Luftfeuchtigkeit/Leistung oder an sonstigen Farben/Layouts.
-- Keine unterschiedliche Behandlung von langem Drücken vs. Doppelklick –
-  beide lösen immer dieselbe Aktion aus.
+- Keine unterschiedliche Aktion für Icon vs. Titel – beide teilen sich
+  dieselbe Konfiguration.

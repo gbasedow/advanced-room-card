@@ -21,6 +21,9 @@ individuell eingefärbt werden.
 | `light_tap_action` | nein | `toggle` (Standard) oder `list` – siehe Abschnitt Licht. |
 | `cover_tap_action` | nein | `toggle` (Standard) oder `list` – siehe Abschnitt Rollladen. |
 | `heating_sensor` | nein | Binärsensor „Heizbetrieb“. Ist dieser Sensor **aus**, wird das gesamte Thermostat-Element ausgeblendet (unabhängig von `show_climate` und vorhandenen Thermostaten). Ist er an oder nicht gesetzt, gilt die normale Thermostat-Logik. |
+| `header_tap_action` | nein | Aktion für einen einfachen Tipp auf das große Kopf-Icon **oder** den Kartentitel (beide teilen sich dieselbe Aktion, siehe Abschnitt „Kopfbereich“). Standard: keine Aktion. |
+| `header_double_tap_action` | nein | Aktion für Doppelklick auf Kopf-Icon/Titel. Standard: keine Aktion. |
+| `header_hold_action` | nein | Aktion für langes Drücken auf Kopf-Icon/Titel. Standard: keine Aktion. |
 
 ### Elemente ein-/ausblenden
 
@@ -129,12 +132,17 @@ gegliedert (z. B. als `ha-expansion-panel`-Gruppen oder `ha-form`-Sections):
    unten), je mit Beschriftung des Elements.
 3. **Tap-Verhalten:** die beiden Auswahlfelder `light_tap_action` /
    `cover_tap_action`.
-4. **Farben:** Farbwähler je Symbol (siehe oben).
-5. **Manuelle Entitäten:** je Elementgruppe ein Entity-Picker mit
+4. **Kopfbereich-Aktionen:** drei Home-Assistant-Aktions-Picker (wie beim
+   nativen `tap_action`/`double_tap_action`/`hold_action` anderer Karten,
+   z. B. `ha-selector` vom Typ `ui_action`) für `header_tap_action`,
+   `header_double_tap_action`, `header_hold_action` – mit Beschriftung, dass
+   sie für Icon und Titel gemeinsam gelten.
+5. **Farben:** Farbwähler je Symbol (siehe oben).
+6. **Manuelle Entitäten:** je Elementgruppe ein Entity-Picker mit
    Mehrfachauswahl (`multiple: true`), inkl. Leistungssensoren.
-6. **Thermostat-Bedingung:** Entity-Picker (`domain: binary_sensor`) mit
+7. **Thermostat-Bedingung:** Entity-Picker (`domain: binary_sensor`) mit
    Beschriftung „Heizbetrieb“ für `heating_sensor`.
-7. **Weitere Entitäten:** Entity-Picker (Mehrfachauswahl), Textfeld für Name,
+8. **Weitere Entitäten:** Entity-Picker (Mehrfachauswahl), Textfeld für Name,
    Icon-Picker.
 
 Jedes Feld erhält eine verständliche Beschriftung (`label`) und – wo der
@@ -185,6 +193,18 @@ Die Karte gliedert sich in vier Bereiche untereinander:
    dargestellt als in der bisherigen Umsetzung (nicht konfigurierbar, keine
    eigene Einstellung dafür). Keine Untertitelzeile (z. B. „N Geräte aktiv“)
    in v1 – diese Information wird nicht dargestellt.
+   **Tippaktion:** Icon und Titel teilen sich **eine gemeinsame** Tippaktion
+   (`header_tap_action`) – kein separates Verhalten für Icon vs. Titel.
+   Zusätzlich gibt es je eine eigene, optionale Aktion für Doppelklick
+   (`header_double_tap_action`) und langes Drücken (`header_hold_action`).
+   Jede der drei Aktionen kann unabhängig konfiguriert werden, nach dem
+   üblichen Home-Assistant-Aktionsschema: `none` (Standard, keine Aktion),
+   `navigate` (Navigation zu einem Dashboard/einer Ansicht, mit Pfad),
+   `more-info` (Detaildialog einer frei wählbaren Entität), `toggle` (eine
+   frei wählbare Entität umschalten) oder `perform-action` (eine beliebige
+   Home-Assistant-Aktion/einen Service ausführen, z. B. ein Skript oder eine
+   Szene, mit Ziel-Entität/-Daten). Ist keine der drei Aktionen gesetzt,
+   verhält sich der Kopfbereich wie bisher (keine Reaktion auf Tipp).
 2. **Chip-Zeile** (schmale, kleine Pills/Chips – reine Mess-/Statuswerte, in
    fester Reihenfolge): **Temperatur, Luftfeuchtigkeit, Leistung, Fenster.**
    Jeder Chip bleibt gemäß seinem jeweiligen Tap-Prinzip (siehe Abschnitt
@@ -275,22 +295,24 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 - Zustandsfarbe: farbig/aktiv (bzw. `light_color`, falls gesetzt), sobald
   mindestens eine Lampe der Gruppe an ist, sonst neutral/grau.
 - `light_tap_action: toggle` (Standard):
-  - Genau **eine** Lampe: Ein einfacher Tipp schaltet sie direkt um (toggle).
+  - Genau **eine** Lampe: Ein einfacher Tipp schaltet sie direkt um (toggle);
+    langes Drücken/Doppelklick öffnet deren Detaildialog.
   - **Mehrere** Lampen: Ein einfacher Tipp schaltet **nicht** mehr alle
     gemeinsam, sondern öffnet stattdessen die In-Card-Auswahlliste (siehe
-    Abschnitt „Auswahllisten (In-Card-Overlay)“) – verhält sich beim Tipp
-    also wie `light_tap_action: list`. Langes Drücken **oder** Doppelklick
-    schalten in diesem Fall alle Lampen der Gruppe gemeinsam um (toggle) –
-    beide Gesten lösen dieselbe Aktion aus.
+    Abschnitt „Auswahllisten (In-Card-Overlay)“). Langes Drücken/Doppelklick
+    öffnet ebenfalls diese Liste (unverändert zum bisherigen Verhalten) –
+    schaltet bei `toggle` **nicht** alle gemeinsam.
 - `light_tap_action: list`: folgt dem allgemeinen Tap-Prinzip oben (Tipp
   öffnet immer Detail/Auswahl, kein Schalten per Tipp). Zusätzlich: Langes
   Drücken **oder** Doppelklick schalten unabhängig von der Anzahl alle
   Lampen der Gruppe gemeinsam um (toggle); bei genau einer Lampe hat das
-  denselben Effekt wie deren einzelnes Umschalten.
-  - Damit unterscheiden sich `toggle` und `list` nur noch bei genau **einer**
-    Lampe (Tipp schaltet direkt um vs. Tipp öffnet den Detaildialog); bei
-    **mehreren** Lampen verhalten sich beide Einstellungen identisch (Tipp
-    öffnet die Liste, langes Drücken/Doppelklick schaltet alle gemeinsam).
+  denselben Effekt wie deren einzelnes Umschalten. **Dieses
+  Gemeinsam-Schalten per Geste gilt nur bei `light_tap_action: list`**, nicht
+  bei `toggle`.
+  - Damit unterscheiden sich `toggle` und `list` bei **mehreren** Lampen nur
+    noch im Verhalten von langem Drücken/Doppelklick (bei `toggle`: öffnet
+    die Liste; bei `list`: schaltet alle gemeinsam), beim Tipp selbst öffnen
+    beide die Liste.
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `light_entities`.
 
@@ -390,23 +412,24 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   falls gesetzt.
 - `cover_tap_action: toggle` (Standard):
   - Genau **ein** Rollladen: Ein einfacher Tipp schaltet ihn direkt um
-    (zwischen auf/zu, je nach aktuellem Status).
+    (zwischen auf/zu, je nach aktuellem Status); langes Drücken/Doppelklick
+    öffnet dessen Detaildialog.
   - **Mehrere** Rollläden: Ein einfacher Tipp schaltet **nicht** mehr alle
     gemeinsam, sondern öffnet stattdessen die In-Card-Auswahlliste (siehe
-    Abschnitt „Auswahllisten (In-Card-Overlay)“) – verhält sich beim Tipp
-    also wie `cover_tap_action: list`. Langes Drücken **oder** Doppelklick
-    schalten in diesem Fall alle Rollläden der Gruppe gemeinsam um (zwischen
-    „alle auf“ und „alle zu“, je nach Gesamtstatus) – beide Gesten lösen
-    dieselbe Aktion aus.
+    Abschnitt „Auswahllisten (In-Card-Overlay)“). Langes Drücken/Doppelklick
+    öffnet ebenfalls diese Liste (unverändert zum bisherigen Verhalten) –
+    schaltet bei `toggle` **nicht** alle gemeinsam.
 - `cover_tap_action: list`: folgt dem allgemeinen Tap-Prinzip (Tipp öffnet
   immer Detail/Auswahl, kein Schalten per Tipp). Zusätzlich: Langes Drücken
   **oder** Doppelklick schalten unabhängig von der Anzahl alle Rollläden der
   Gruppe gemeinsam um (auf/zu je nach Gesamtstatus); bei genau einem
   Rollladen hat das denselben Effekt wie dessen einzelnes Umschalten.
-  - Damit unterscheiden sich `toggle` und `list` nur noch bei genau **einem**
-    Rollladen (Tipp schaltet direkt um vs. Tipp öffnet den Detaildialog); bei
-    **mehreren** Rollläden verhalten sich beide Einstellungen identisch (Tipp
-    öffnet die Liste, langes Drücken/Doppelklick schaltet alle gemeinsam).
+  **Dieses Gemeinsam-Schalten per Geste gilt nur bei `cover_tap_action:
+  list`**, nicht bei `toggle`.
+  - Damit unterscheiden sich `toggle` und `list` bei **mehreren** Rollläden
+    nur noch im Verhalten von langem Drücken/Doppelklick (bei `toggle`:
+    öffnet die Liste; bei `list`: schaltet alle gemeinsam), beim Tipp selbst
+    öffnen beide die Liste.
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `cover_entities`.
 
