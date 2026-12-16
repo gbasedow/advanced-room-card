@@ -274,15 +274,23 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 - Icon + Beschriftung „Licht“, optional Statuszeile (z. B. „An“/„Aus“).
 - Zustandsfarbe: farbig/aktiv (bzw. `light_color`, falls gesetzt), sobald
   mindestens eine Lampe der Gruppe an ist, sonst neutral/grau.
-- `light_tap_action: toggle` (Standard): Ein einfacher Tipp schaltet **alle**
-  Lichter der Gruppe gemeinsam an/aus (toggle). Langes Drücken (oder
-  Doppelklick) öffnet stattdessen bei genau einer Lampe direkt deren
-  Detaildialog, bei mehreren Lampen die In-Card-Auswahlliste (siehe
-  Abschnitt „Auswahllisten (In-Card-Overlay)“) – also dieselbe Liste wie
-  bei `light_tap_action: list`, nur zusätzlich zum Toggle-Tipp statt an
-  dessen Stelle.
-- `light_tap_action: list`: folgt dem allgemeinen Tap-Prinzip oben (immer
-  Detail/Auswahl, kein Schalten per Tipp).
+- `light_tap_action: toggle` (Standard):
+  - Genau **eine** Lampe: Ein einfacher Tipp schaltet sie direkt um (toggle).
+  - **Mehrere** Lampen: Ein einfacher Tipp schaltet **nicht** mehr alle
+    gemeinsam, sondern öffnet stattdessen die In-Card-Auswahlliste (siehe
+    Abschnitt „Auswahllisten (In-Card-Overlay)“) – verhält sich beim Tipp
+    also wie `light_tap_action: list`. Langes Drücken **oder** Doppelklick
+    schalten in diesem Fall alle Lampen der Gruppe gemeinsam um (toggle) –
+    beide Gesten lösen dieselbe Aktion aus.
+- `light_tap_action: list`: folgt dem allgemeinen Tap-Prinzip oben (Tipp
+  öffnet immer Detail/Auswahl, kein Schalten per Tipp). Zusätzlich: Langes
+  Drücken **oder** Doppelklick schalten unabhängig von der Anzahl alle
+  Lampen der Gruppe gemeinsam um (toggle); bei genau einer Lampe hat das
+  denselben Effekt wie deren einzelnes Umschalten.
+  - Damit unterscheiden sich `toggle` und `list` nur noch bei genau **einer**
+    Lampe (Tipp schaltet direkt um vs. Tipp öffnet den Detaildialog); bei
+    **mehreren** Lampen verhalten sich beide Einstellungen identisch (Tipp
+    öffnet die Liste, langes Drücken/Doppelklick schaltet alle gemeinsam).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `light_entities`.
 
@@ -380,14 +388,25 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 - Zustandsfarbe: ruhiges Blau, sobald mindestens ein Rollladen nicht
   vollständig geschlossen ist, sonst neutral/grau – bzw. `cover_color`,
   falls gesetzt.
-- `cover_tap_action: toggle` (Standard): Ein Tipp schaltet **alle** Rollläden
-  der Gruppe gemeinsam um – je nach aktuellem Gesamtstatus zwischen „alle
-  auf“ und „alle zu“. Langes Drücken (oder Doppelklick) öffnet zusätzlich
-  bei genau einem Rollladen direkt dessen Detaildialog, bei mehreren die
-  In-Card-Auswahlliste (siehe Abschnitt „Auswahllisten (In-Card-Overlay)“)
-  – analog zum Verhalten bei Licht.
-- `cover_tap_action: list`: folgt dem allgemeinen Tap-Prinzip (Detail/Auswahl
-  statt Schalten).
+- `cover_tap_action: toggle` (Standard):
+  - Genau **ein** Rollladen: Ein einfacher Tipp schaltet ihn direkt um
+    (zwischen auf/zu, je nach aktuellem Status).
+  - **Mehrere** Rollläden: Ein einfacher Tipp schaltet **nicht** mehr alle
+    gemeinsam, sondern öffnet stattdessen die In-Card-Auswahlliste (siehe
+    Abschnitt „Auswahllisten (In-Card-Overlay)“) – verhält sich beim Tipp
+    also wie `cover_tap_action: list`. Langes Drücken **oder** Doppelklick
+    schalten in diesem Fall alle Rollläden der Gruppe gemeinsam um (zwischen
+    „alle auf“ und „alle zu“, je nach Gesamtstatus) – beide Gesten lösen
+    dieselbe Aktion aus.
+- `cover_tap_action: list`: folgt dem allgemeinen Tap-Prinzip (Tipp öffnet
+  immer Detail/Auswahl, kein Schalten per Tipp). Zusätzlich: Langes Drücken
+  **oder** Doppelklick schalten unabhängig von der Anzahl alle Rollläden der
+  Gruppe gemeinsam um (auf/zu je nach Gesamtstatus); bei genau einem
+  Rollladen hat das denselben Effekt wie dessen einzelnes Umschalten.
+  - Damit unterscheiden sich `toggle` und `list` nur noch bei genau **einem**
+    Rollladen (Tipp schaltet direkt um vs. Tipp öffnet den Detaildialog); bei
+    **mehreren** Rollläden verhalten sich beide Einstellungen identisch (Tipp
+    öffnet die Liste, langes Drücken/Doppelklick schaltet alle gemeinsam).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `cover_entities`.
 
