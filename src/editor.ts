@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { computeCssColor } from "./colors";
 import { localize, localizeOptional, type StringKey } from "./localize";
-import type { AdvancedRoomCardConfig, HomeAssistant, TapMode } from "./types";
+import type { ActionConfig, AdvancedRoomCardConfig, HomeAssistant, TapMode } from "./types";
 
 const DEFAULT_TAP: TapMode = "toggle";
 
@@ -36,6 +36,41 @@ const SHOW_FIELDS = [
   "show_plants",
 ] as const;
 const TAP_FIELDS = ["light_tap_action", "cover_tap_action"] as const;
+const HEADER_ACTION_FIELDS = [
+  "header_tap_action",
+  "header_double_tap_action",
+  "header_hold_action",
+] as const;
+const ACTION_TYPES = ["none", "navigate", "more-info", "toggle", "perform-action"] as const;
+
+/** Fields kept per action type; everything else is dropped on change. */
+const ACTION_KEYS: Record<string, string[]> = {
+  navigate: ["navigation_path", "navigation_replace"],
+  "more-info": ["entity"],
+  toggle: ["entity"],
+  "perform-action": ["perform_action", "target", "data"],
+};
+
+/**
+ * Cleans one header action: "none" / empty → undefined; otherwise only the
+ * fields of the chosen type (plus a YAML-only confirmation) are kept.
+ */
+function normalizeAction(value: unknown): ActionConfig | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const action = value as Record<string, unknown>;
+  const type = typeof action.action === "string" ? action.action : "";
+  if (!type || type === "none") return undefined;
+  const keep = ACTION_KEYS[type];
+  if (!keep) return value as ActionConfig; // url, call-service, … from YAML: untouched
+  const result: Record<string, unknown> = { action: type };
+  for (const key of [...keep, "confirmation"]) {
+    const v = action[key];
+    if (isEmpty(v)) continue;
+    if (typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0) continue;
+    result[key] = v;
+  }
+  return result as unknown as ActionConfig;
+}
 
 /** Manual entity lists with the entity-picker filter of each group. */
 const ENTITY_FIELDS: Array<{ name: string; filter?: unknown }> = [
@@ -155,6 +190,16 @@ export class AdvancedRoomCardEditor extends LitElement {
           selector: { select: { mode: "dropdown", options: tapOptions } },
         })),
       ]),
+      section(
+        "editor.section.header_actions",
+        "mdi:gesture-tap-button",
+        HEADER_ACTION_FIELDS.map((name) => ({
+          type: "expandable",
+          name,
+          title: this._t(`editor.${name}` as StringKey),
+          schema: this._actionSchema(this._config?.[name]),
+        })),
+      ),
       section("editor.section.colors", "mdi:palette-outline", [
         {
           type: "grid",
@@ -193,6 +238,35 @@ export class AdvancedRoomCardEditor extends LitElement {
     ];
   }
 
+  /** Fields of one header action, depending on its chosen type. */
+  private _actionSchema(value: ActionConfig | undefined): unknown[] {
+    const type = value?.action ?? "none";
+    const options: Array<{ value: string; label: string }> = ACTION_TYPES.map((t) => ({
+      value: t,
+      label: this._t(`editor.action.${t}` as StringKey),
+    }));
+    // An action from YAML that the picker does not offer (e.g. url) stays
+    // selectable so it is not lost.
+    if (!ACTION_TYPES.includes(type as (typeof ACTION_TYPES)[number])) {
+      options.push({ value: type, label: type });
+    }
+    const schema: unknown[] = [
+      { name: "action", selector: { select: { mode: "dropdown", options } } },
+    ];
+    if (type === "navigate") {
+      schema.push({ name: "navigation_path", selector: { navigation: {} } });
+    } else if (type === "more-info" || type === "toggle") {
+      schema.push({ name: "entity", selector: { entity: {} } });
+    } else if (type === "perform-action") {
+      schema.push(
+        { name: "perform_action", selector: { text: {} } },
+        { name: "target", selector: { target: {} } },
+        { name: "data", selector: { object: {} } },
+      );
+    }
+    return schema;
+  }
+
   private _computeLabel = (schema: { name: string; title?: string }): string => {
     if (!schema.name) return schema.title ?? "";
     return localizeOptional(this.hass, `editor.${schema.name}`) ?? schema.name;
@@ -218,6 +292,9 @@ export class AdvancedRoomCardEditor extends LitElement {
       show_tile_status: true,
       ...this._config,
     };
+    for (const field of HEADER_ACTION_FIELDS) {
+      data[field] = { action: "none", ...(this._config[field] ?? {}) };
+    }
     return html`
       <ha-form
         .hass=${this.hass}
@@ -254,6 +331,11 @@ export class AdvancedRoomCardEditor extends LitElement {
     for (const field of TAP_FIELDS) {
       if (config[field] === DEFAULT_TAP && !(field in original)) delete config[field];
       if (isEmpty(config[field])) delete config[field];
+    }
+    for (const field of HEADER_ACTION_FIELDS) {
+      const action = normalizeAction(config[field]);
+      if (action) config[field] = action;
+      else delete config[field];
     }
     if (config.area === undefined || config.area === null) config.area = "";
 

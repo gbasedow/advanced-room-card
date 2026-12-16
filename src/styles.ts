@@ -35,6 +35,28 @@ export const cardStyles = css`
     line-height: var(--ha-line-height-condensed, 1.3);
   }
 
+  /* Icon + title: one shared tap area for header_*_action. */
+  .header-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 12px;
+    outline: none;
+  }
+
+  .header-main.actionable {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .header-main.actionable:focus-visible {
+    box-shadow: 0 0 0 2px var(--primary-color);
+  }
+
   .header .name {
     overflow: hidden;
     text-overflow: ellipsis;
