@@ -27,6 +27,7 @@ import {
 import { Gesture } from "./gesture";
 import { languageOf, localize, type StringKey } from "./localize";
 import type {
+  ActionConfig,
   AdvancedRoomCardConfig,
   HassEntity,
   HomeAssistant,
@@ -35,7 +36,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.7.0";
+const CARD_VERSION = "1.8.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -101,7 +102,13 @@ interface ListState {
   title: string;
 }
 
-const fireEvent = (node: HTMLElement, type: string, detail?: unknown): void => {
+const HEADER_ACTION_KEYS = ["header_tap_action", "header_double_tap_action", "header_hold_action"] as const;
+
+/** An action that actually does something (not missing / "none"). */
+const isActive = (action: ActionConfig | undefined | null): action is ActionConfig =>
+  !!action && typeof action === "object" && !!action.action && action.action !== "none";
+
+const fireEvent = (node: EventTarget, type: string, detail?: unknown): void => {
   node.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 };
 
@@ -139,6 +146,8 @@ export class AdvancedRoomCard extends LitElement {
   private _list?: ListState;
 
   private _gestures = new Map<ElementKey, Gesture>();
+  /** Shared gesture of header icon + title (header_*_action). */
+  private _headerGesture = new Gesture({ onTap: () => undefined, onHold: () => undefined });
   private _idsMemo?: {
     entities: HomeAssistant["entities"];
     devices: HomeAssistant["devices"];
@@ -196,6 +205,16 @@ export class AdvancedRoomCard extends LitElement {
     if (config.heating_sensor !== undefined && typeof config.heating_sensor !== "string") {
       throw new Error("heating_sensor must be an entity ID");
     }
+    for (const key of HEADER_ACTION_KEYS) {
+      const value = config[key];
+      if (
+        value !== undefined &&
+        value !== null &&
+        (typeof value !== "object" || Array.isArray(value) || typeof value.action !== "string")
+      ) {
+        throw new Error(`${key} must be an action, e.g. { action: navigate, navigation_path: /lovelace/0 }`);
+      }
+    }
     for (const key of SHOW_KEYS) {
       if (config[key] !== undefined && typeof config[key] !== "boolean") {
         throw new Error(`${key} must be true or false`);
@@ -238,6 +257,7 @@ export class AdvancedRoomCard extends LitElement {
     super.disconnectedCallback();
     this._gestures.forEach((g) => g.dispose());
     this._gestures.clear();
+    this._headerGesture.dispose();
   }
 
   protected shouldUpdate(changed: PropertyValues): boolean {
@@ -460,6 +480,80 @@ export class AdvancedRoomCard extends LitElement {
     void hass.callService(service, "toggle", {}, { entity_id: entityId });
   }
 
+  /**
+   * Tap on the cover tile with exactly one cover: open / close depending on
+   * its state (same rule as the group toggle). A manually added entity of
+   * another domain is toggled via homeassistant.toggle.
+   */
+  private _toggleSingleCover(entityId: string): void {
+    if (entityId.startsWith("cover.")) this._toggleCovers();
+    else this._toggleEntity(entityId);
+  }
+
+  /**
+   * Runs a header action (SPEC.md "Kopfbereich"): none, navigate,
+   * more-info, toggle, perform-action (also legacy call-service) and url.
+   */
+  private _runAction(action: ActionConfig | undefined): void {
+    if (!isActive(action)) return;
+    const hass = this.hass;
+    if (!hass) return;
+    if (action.confirmation) {
+      const text =
+        typeof action.confirmation === "object" && action.confirmation.text
+          ? action.confirmation.text
+          : localize(hass, "confirm_action");
+      if (!window.confirm(text)) return;
+    }
+    switch (action.action) {
+      case "navigate": {
+        const path = action.navigation_path?.trim();
+        if (!path) return;
+        if (action.navigation_replace) window.history.replaceState(window.history.state, "", path);
+        else window.history.pushState(null, "", path);
+        fireEvent(window, "location-changed", { replace: !!action.navigation_replace });
+        return;
+      }
+      case "url": {
+        const url = action.url_path?.trim();
+        if (url) window.open(url);
+        return;
+      }
+      case "more-info": {
+        if (action.entity) this._moreInfo(action.entity);
+        return;
+      }
+      case "toggle": {
+        const entityId = action.entity;
+        // Only a missing or unavailable entity is skipped: "unknown" is e.g.
+        // the normal state of a scene that was never activated.
+        const stateObj = entityId ? hass.states[entityId] : undefined;
+        if (!entityId || !stateObj || stateObj.state === "unavailable") return;
+        const domain = entityId.split(".", 1)[0];
+        this._haptic();
+        if (domain === "scene") {
+          void hass.callService("scene", "turn_on", {}, { entity_id: entityId });
+        } else if (domain === "button" || domain === "input_button") {
+          void hass.callService(domain, "press", {}, { entity_id: entityId });
+        } else {
+          void hass.callService("homeassistant", "toggle", {}, { entity_id: entityId });
+        }
+        return;
+      }
+      case "perform-action":
+      case "call-service": {
+        const service = (action.perform_action ?? action.service ?? "").trim();
+        const [domain, name] = service.split(".", 2);
+        if (!domain || !name) return;
+        this._haptic();
+        void hass.callService(domain, name, action.data ?? action.service_data ?? {}, action.target);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
   private _activateScene(ev: Event, entityId: string): void {
     const button = ev.currentTarget as HTMLElement;
     button.classList.remove("pressed");
@@ -636,10 +730,16 @@ export class AdvancedRoomCard extends LitElement {
         label: t("light"),
         stateText: t(on ? "lights_on" : "lights_off"),
         status: this._countText(onCount, room.lights.length, t(on ? "state_on" : "state_off"), "count_on"),
-        holdEnabled: toggle,
+        // SPEC.md "Licht": toggle – one light: tap toggles it, hold / double
+        // click opens its more-info; several: tap, hold and double click open
+        // the list. list – tap: detail / list; hold / double click toggles
+        // all lights together (only in list mode).
+        holdEnabled: true,
         onTap: () =>
-          toggle ? this._toggleLights() : this._detailOrList("lights", "light"),
-        onHold: () => this._detailOrList("lights", "light"),
+          toggle && room.lights.length === 1
+            ? this._toggleLights()
+            : this._detailOrList("lights", "light"),
+        onHold: () => (toggle ? this._detailOrList("lights", "light") : this._toggleLights()),
       });
     }
 
@@ -701,10 +801,13 @@ export class AdvancedRoomCard extends LitElement {
           t(open ? "state_open" : "state_closed"),
           "count_open",
         ),
-        holdEnabled: toggle,
+        // Same pattern as the light tile (SPEC.md "Rollladen").
+        holdEnabled: true,
         onTap: () =>
-          toggle ? this._toggleCovers() : this._detailOrList("covers", "tile_cover"),
-        onHold: () => this._detailOrList("covers", "tile_cover"),
+          toggle && room.covers.length === 1
+            ? this._toggleSingleCover(room.covers[0])
+            : this._detailOrList("covers", "tile_cover"),
+        onHold: () => (toggle ? this._detailOrList("covers", "tile_cover") : this._toggleCovers()),
       });
     }
 
@@ -759,6 +862,56 @@ export class AdvancedRoomCard extends LitElement {
     }
 
     return items;
+  }
+
+  /**
+   * Header icon + title. Both share one gesture area; it is only
+   * interactive when at least one header_*_action is configured.
+   */
+  private _renderHeaderMain(icon: string | undefined, iconColor: string, title: string): TemplateResult {
+    const config = this._config!;
+    const tap = config.header_tap_action;
+    const double = config.header_double_tap_action;
+    const hold = config.header_hold_action;
+    const content = html`
+      ${icon
+        ? html`<div class="header-icon" style=${`--arc-icon-color: ${iconColor}`}>
+            <ha-icon .icon=${icon}></ha-icon>
+          </div>`
+        : nothing}
+      <span class="name">${title}</span>
+    `;
+    if (!isActive(tap) && !isActive(double) && !isActive(hold)) {
+      return html`<div class="header-main">${content}</div>`;
+    }
+    const g = this._headerGesture;
+    g.callbacks = {
+      onTap: () => this._runAction(tap),
+      onHold: () => this._runAction(hold),
+      onDoubleTap: () => this._runAction(double),
+    };
+    g.holdEnabled = isActive(hold);
+    // Only wait for a second click when a double-tap action exists, so a
+    // single tap stays instant otherwise.
+    g.doubleTapEnabled = isActive(double);
+    return html`
+      <div
+        class="header-main actionable"
+        role="button"
+        tabindex=${isActive(tap) ? "0" : "-1"}
+        aria-label=${title}
+        @click=${g.click}
+        @pointerdown=${g.pointerDown}
+        @pointermove=${g.pointerMove}
+        @pointerup=${g.pointerEnd}
+        @pointercancel=${g.pointerEnd}
+        @pointerleave=${g.pointerEnd}
+        @contextmenu=${g.contextMenu}
+        @keydown=${g.keyDown}
+      >
+        ${content}
+      </div>
+    `;
   }
 
   private _gesture(item: StatusItem): Gesture {
@@ -1055,14 +1208,7 @@ export class AdvancedRoomCard extends LitElement {
 
     return html`
       <ha-card style=${cardStyle}>
-        <div class="header">
-          ${icon
-            ? html`<div class="header-icon" style=${`--arc-icon-color: ${iconColor}`}>
-                <ha-icon .icon=${icon}></ha-icon>
-              </div>`
-            : nothing}
-          <span class="name">${title}</span>
-        </div>
+        <div class="header">${this._renderHeaderMain(icon, iconColor, title)}</div>
         ${chips.length
           ? html`<div class="chips">${chips.map((item) => this._renderItem(item, showStatus))}</div>`
           : nothing}

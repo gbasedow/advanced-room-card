@@ -1,10 +1,12 @@
 /**
- * Small tap / hold / double-tap recogniser for the status icons.
+ * Small tap / hold / double-tap recogniser for tiles, chips and the header.
  *
- * - With `holdEnabled = false` a click immediately fires `onTap`.
- * - With `holdEnabled = true` (toggle mode of light / cover) a single click
+ * - With `holdEnabled = false` and `doubleTapEnabled = false` a click
+ *   immediately fires `onTap`.
+ * - `holdEnabled = true`: a long press (500 ms) fires `onHold`.
+ * - `doubleTapEnabled = true` (defaults to `holdEnabled`): a single click
  *   fires `onTap` after a short delay (to be able to recognise a double
- *   click), a long press (500 ms) or a double click fires `onHold`.
+ *   click); a double click fires `onDoubleTap` (or `onHold` if not given).
  * - Enter / Space always fire `onTap` immediately (keyboard access).
  */
 const HOLD_TIME = 500;
@@ -14,10 +16,14 @@ const MOVE_TOLERANCE = 10;
 export interface GestureCallbacks {
   onTap: () => void;
   onHold: () => void;
+  /** Double click; falls back to onHold. */
+  onDoubleTap?: () => void;
 }
 
 export class Gesture {
   public holdEnabled = false;
+  /** Recognise double clicks; undefined = same as holdEnabled. */
+  public doubleTapEnabled?: boolean;
   public callbacks: GestureCallbacks;
 
   private _holdTimer?: number;
@@ -65,18 +71,18 @@ export class Gesture {
 
   public click = (ev: MouseEvent): void => {
     ev.stopPropagation();
-    if (!this.holdEnabled) {
-      this.callbacks.onTap();
-      return;
-    }
     if (this._held) {
       // The click that ends a long press must not also toggle.
       this._held = false;
       return;
     }
+    if (!(this.doubleTapEnabled ?? this.holdEnabled)) {
+      this.callbacks.onTap();
+      return;
+    }
     if (this._tapTimer !== undefined) {
       this._clearTap();
-      this.callbacks.onHold();
+      (this.callbacks.onDoubleTap ?? this.callbacks.onHold)();
       return;
     }
     this._tapTimer = window.setTimeout(() => {

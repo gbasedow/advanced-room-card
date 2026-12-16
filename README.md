@@ -21,7 +21,9 @@ Die Karte besteht aus vier Bereichen untereinander:
 
 1. **Kopf:** großes Icon auf einer runden, leicht eingefärbten Fläche
    (Primärfarbe des Themes bzw. `icon_color`) neben dem Bereichsnamen
-   (fest 1,5 rem groß). Keine Untertitelzeile.
+   (fest 1,5 rem groß). Keine Untertitelzeile. Icon und Titel teilen sich
+   optional eine Tipp-, Doppelklick- und Langdrück-Aktion (siehe
+   „Kopfbereich-Aktionen“); ohne Konfiguration reagiert der Kopf nicht.
 2. **Chip-Zeile:** kleine Pills mit reinen Mess- und Statuswerten –
    Temperatur, Luftfeuchtigkeit, Leistung, Fenster.
 3. **Kachel-Zeile:** gleich breite, kompakte Kacheln (flach, Icon links,
@@ -44,9 +46,9 @@ Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-B
 | Luftfeuchtigkeit | Chip | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent (bei mehreren Mittelwert), neutral | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Leistung | Chip | alle `sensor.*` des Bereichs mit `device_class: power` (ersatzweise Einheit „W“), abzüglich Label-Filter | Summe in Watt, neutral | eine Quelle → Detaildialog, mehrere → Auswahl mit Name **und aktuellem Wert** |
 | Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe (bzw. `window_color`), sobald mindestens eines offen ist, geschlossen immer neutral | Detail/Auswahl |
-| Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | `toggle`: alle Lichter gemeinsam an/aus; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
+| Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | siehe „Tipp-Verhalten Licht/Rollladen“ |
 | Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, sobald mindestens ein Thermostat aktiv heizt (`hvac_action: heating`); der reine `hvac_mode` spielt keine Rolle | Detail/Auswahl |
-| Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | `toggle`: alle auf bzw. alle zu; langes Drücken oder Doppelklick → Detail/Liste. `list`: Detail/Liste |
+| Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | siehe „Tipp-Verhalten Licht/Rollladen“ |
 | Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Kachelfläche **immer** farbig: alle OK → `plant_background_color` (Standard: Grün des Themes), bei Zustand `problem` → `plant_problem_color` (Standard: Fehlerfarbe des Themes) | eine Pflanze → Detaildialog des Bodenfeuchte-Sensors, mehrere → Liste mit Bodenfeuchte in % |
 | Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Liste |
 | Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen; nur bei `unavailable` bzw. fehlender Entität deaktiviert (nicht bei `unknown`) | aktiviert die Szene (`scene.turn_on`) |
@@ -96,7 +98,7 @@ In einer Sections-Ansicht belegt die Karte standardmäßig die volle Breite
 ## Konfiguration
 
 Die Karte hat einen visuellen Editor mit den Abschnitten Grundeinstellungen,
-Elemente anzeigen, Tipp-Verhalten, Farben, Manuelle Entitäten,
+Elemente anzeigen, Tipp-Verhalten, Kopfbereich-Aktionen, Farben, Manuelle Entitäten,
 Thermostat-Bedingung und Weitere Entitäten – YAML ist nicht nötig.
 
 ### Grundeinstellungen
@@ -113,6 +115,22 @@ Thermostat-Bedingung und Weitere Entitäten – YAML ist nicht nötig.
 | `light_tap_action` | nein | `toggle` | `toggle` oder `list` |
 | `cover_tap_action` | nein | `toggle` | `toggle` oder `list` |
 | `heating_sensor` | nein | – | Binärsensor „Heizbetrieb“; ist er nicht `on`, wird die Thermostat-Kachel ausgeblendet |
+| `header_tap_action` | nein | keine | Aktion bei Tipp auf Kopf-Icon oder Titel |
+| `header_double_tap_action` | nein | keine | Aktion bei Doppelklick auf Kopf-Icon oder Titel |
+| `header_hold_action` | nein | keine | Aktion bei langem Drücken auf Kopf-Icon oder Titel |
+
+### Tipp-Verhalten Licht/Rollladen
+
+| | Tipp | Langes Drücken / Doppelklick |
+|---|---|---|
+| `toggle` (Standard), **ein** Gerät | schaltet es um (Licht an/aus, Rollladen auf/zu) | Detaildialog |
+| `toggle`, **mehrere** Geräte | In-Card-Liste | In-Card-Liste |
+| `list`, **ein** Gerät | Detaildialog | schaltet es um |
+| `list`, **mehrere** Geräte | In-Card-Liste | schaltet **alle** gemeinsam (Licht an/aus, Rollläden auf/zu) |
+
+Gemeinsames Schalten aller Geräte per Geste gibt es also nur bei `list`; bei
+`toggle` geht das über die Sammel-Buttons der Liste („Alle an“/„Alles aus“
+bzw. „Alle auf“/„Alle zu“).
 
 ### Elemente ein-/ausblenden
 
@@ -152,6 +170,34 @@ keinen Farbwähler.
   Theme-Variable `--success-color`, ersatzweise `--green-color`), und
   `plant_problem_color`, sobald mindestens eine Pflanze ein Problem meldet
   (Standard: `--error-color`). Beides sind keine festen Farbwerte.
+
+### Kopfbereich-Aktionen
+
+`header_tap_action`, `header_double_tap_action` und `header_hold_action`
+nutzen das übliche Home-Assistant-Aktionsschema und gelten gemeinsam für
+Kopf-Icon und Titel (kein getrenntes Verhalten). Unterstützte Aktionen:
+
+| `action` | Weitere Felder | Wirkung |
+|---|---|---|
+| `none` (Standard) | – | keine |
+| `navigate` | `navigation_path` | wechselt zu Dashboard/Ansicht |
+| `more-info` | `entity` | Detaildialog der gewählten Entität |
+| `toggle` | `entity` | schaltet die gewählte Entität um |
+| `perform-action` | `perform_action`, optional `target`, `data` | führt eine Aktion/einen Dienst aus, z. B. Skript oder Szene |
+
+```yaml
+header_tap_action:
+  action: navigate
+  navigation_path: /lovelace/buero
+header_hold_action:
+  action: perform-action
+  perform_action: script.turn_on
+  target:
+    entity_id: script.buero_aus
+header_double_tap_action:
+  action: toggle
+  entity: light.buero_decke
+```
 
 ### Button „Weitere Entitäten“
 
@@ -221,7 +267,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.7.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.8.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -302,21 +348,33 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   behält die konfigurierte Reihenfolge.
 - **Farbwähler im Editor:** `ui_color` mit Option „Keine“; „Keine“ bzw. ein
   leeres Feld entfernt die Farbe aus der Konfiguration.
-- **Licht-Toggle:** Ist mindestens ein Licht der Gruppe an, schaltet ein Tipp alle
-  Lichter aus (`light.turn_off`), sonst alle an (`light.turn_on`) – also
-  gemeinsam statt jedes Licht einzeln umzuschalten. Nicht verfügbare Lichter
-  werden übersprungen.
-- **Rollladen-Toggle:** Ist mindestens ein Rollladen nicht vollständig
+- **Gemeinsames Licht-Schalten** (Geste bei `list`, „Alle an/aus“ in der
+  Liste; bei genau einer Lampe auch der Tipp bei `toggle`): Ist mindestens
+  ein Licht der Gruppe an, gehen alle aus (`light.turn_off`), sonst alle an
+  (`light.turn_on`). Nicht verfügbare Lichter werden übersprungen.
+- **Gemeinsames Rollladen-Schalten** (gleiche Fälle wie bei Licht): Ist mindestens ein Rollladen nicht vollständig
   geschlossen (Zustand ≠ `closed`, auch `opening`/`closing`), fahren alle zu
   (`cover.close_cover`), sonst alle auf (`cover.open_cover`). Rollläden ohne
   passende Fähigkeit (`supported_features`) und nicht verfügbare werden
   übersprungen. Alle `cover.*` zählen, auch z. B. Garagentore – unerwünschte
   lassen sich per `label` ausblenden.
-- **Langes Drücken / Doppelklick** öffnet im `toggle`-Modus (Licht und
-  Rollladen) bei einer Entität den Detaildialog, bei mehreren die
-  In-Card-Liste. Damit ein Doppelklick erkannt werden
-  kann, wird ein einfacher Tipp im `toggle`-Modus um ca. 250 ms verzögert
-  ausgeführt. Mit Tastatur lösen Enter/Leertaste den Tipp sofort aus.
+- **Doppelklick-Erkennung:** Damit ein Doppelklick erkannt werden kann,
+  wird ein einfacher Tipp auf die Licht- und Rollladen-Kachel (in beiden
+  Modi) um ca. 250 ms verzögert ausgeführt. Mit Tastatur lösen
+  Enter/Leertaste den Tipp sofort aus; das gemeinsame Schalten bei `list`
+  ist per Tastatur über die Sammel-Buttons der Liste erreichbar.
+- **Kopfbereich-Aktionen:** Der Editor bietet je Aktion eine Auswahl
+  (Keine, Navigieren, Details, Entität umschalten, Aktion ausführen) und
+  darunter nur die passenden Felder – Navigationspfad, Entitäts-Picker bzw.
+  Aktion/Dienst, Ziel und Daten. Ein eigenes Formular statt des
+  `ui_action`-Selectors wurde gewählt, weil dieser für „Details“ und
+  „Umschalten“ keine frei wählbare Entität anbietet (er nutzt die Entität
+  der Karte, die es hier nicht gibt). Der Tipp wird nur verzögert, wenn
+  eine Doppelklick-Aktion gesetzt ist. `toggle` nutzt
+  `homeassistant.toggle` (Szenen: `scene.turn_on`, Buttons: `press`). In
+  YAML werden zusätzlich `url` (`url_path`), das alte `call-service`
+  (`service`, `service_data`) und `confirmation` (Rückfrage vor der
+  Aktion) unterstützt. Ohne gesetzte Aktion ist der Kopf nicht anklickbar.
 - **Auswahlliste:** Automatisch ermittelte Entitäten sind nach Name
   sortiert, manuelle in der konfigurierten Reihenfolge. Die Liste bleibt
   geöffnet, wenn über ⓘ der Detaildialog geöffnet wird, und aktualisiert

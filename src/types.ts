@@ -102,6 +102,29 @@ export type GroupKey =
  */
 export type ColorValue = string | [number, number, number];
 
+/**
+ * Home Assistant action config (same schema as `tap_action` of the built-in
+ * cards). Used for the header actions (SPEC.md "Kopfbereich").
+ */
+export interface ActionConfig {
+  action: "none" | "navigate" | "more-info" | "toggle" | "perform-action" | "call-service" | "url" | string;
+  /** navigate */
+  navigation_path?: string;
+  navigation_replace?: boolean;
+  /** url (YAML only) */
+  url_path?: string;
+  /** more-info / toggle: freely chosen entity */
+  entity?: string;
+  /** perform-action ("domain.service"); `service` = legacy call-service */
+  perform_action?: string;
+  service?: string;
+  target?: Record<string, unknown>;
+  data?: Record<string, unknown>;
+  service_data?: Record<string, unknown>;
+  /** Ask before running the action (true or { text }). */
+  confirmation?: boolean | { text?: string };
+}
+
 export interface AdvancedRoomCardConfig {
   type: string;
   area: string;
@@ -116,6 +139,10 @@ export interface AdvancedRoomCardConfig {
   show_tile_status?: boolean;
   /** binary_sensor "Heizbetrieb": while "off" the thermostat tile is hidden. */
   heating_sensor?: string;
+  /** Header icon + title share one tap / double-tap / hold action each. */
+  header_tap_action?: ActionConfig;
+  header_double_tap_action?: ActionConfig;
+  header_hold_action?: ActionConfig;
 
   show_light?: boolean;
   show_temperature?: boolean;
