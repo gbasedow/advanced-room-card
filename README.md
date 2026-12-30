@@ -2,9 +2,9 @@
 
 Eine Home-Assistant-Lovelace-Custom-Card im Raumkachel-Stil, die sich allein
 durch Angabe eines **Bereichs (Area)** automatisch mit den passenden
-Entitäten füllt: Temperatur, Luftfeuchtigkeit, Leistung, Fenster, Licht,
-Thermostat, Rollläden, Pflanzen und Szenen. Jedes Element lässt sich zusätzlich manuell
-mit Entitäten belegen, ausblenden und individuell einfärben.
+Entitäten füllt: Temperatur, Luftfeuchtigkeit, Leistung, Fenster und
+Türen, Licht, Thermostat, Rollläden, Pflanzen und Szenen. Jedes Element lässt
+sich zusätzlich manuell mit Entitäten belegen, ausblenden und individuell einfärben.
 
 ```yaml
 type: custom:advanced-room-card
@@ -25,7 +25,7 @@ Die Karte besteht aus vier Bereichen untereinander:
    optional eine Tipp-, Doppelklick- und Langdrück-Aktion (siehe
    „Kopfbereich-Aktionen“); ohne Konfiguration reagiert der Kopf nicht.
 2. **Chip-Zeile:** kleine Pills mit reinen Mess- und Statuswerten –
-   Temperatur, Luftfeuchtigkeit, Leistung, Fenster.
+   Temperatur, Luftfeuchtigkeit, Leistung, Fenster und Türen.
 3. **Kachel-Zeile:** gleich breite, kompakte Kacheln (flach, Icon links,
    Beschriftung und – mit `show_tile_status` – Statuszeile rechts daneben in
    kleiner Schrift) – Licht, Thermostat, Rollladen, Pflanzen, „Weitere
@@ -45,11 +45,11 @@ Geschlossen“, „Pflanzen – OK“ und „Weitere“, ganz unten die Szenen-B
 | Temperatur | Chip | Temperatursensor aus den Bereichseinstellungen (`area.temperature_entity_id`) | Wert (bei mehreren manuellen Sensoren Mittelwert); immer neutral/grau, keine Heiz-Hervorhebung | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Luftfeuchtigkeit | Chip | Luftfeuchtigkeitssensor aus den Bereichseinstellungen (`area.humidity_entity_id`) | Wert in Prozent (bei mehreren Mittelwert), neutral | eine Quelle → Detaildialog, mehrere → Auswahl |
 | Leistung | Chip | alle `sensor.*` des Bereichs mit `device_class: power` (ersatzweise Einheit „W“), abzüglich Label-Filter | Summe in Watt, neutral | eine Quelle → Detaildialog, mehrere → Auswahl mit Name **und aktuellem Wert** |
-| Fenster | Chip | `binary_sensor` mit `device_class: window` | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe (bzw. `window_color`), sobald mindestens eines offen ist, geschlossen immer neutral | Detail/Auswahl |
+| Fenster und Türen | Chip | `binary_sensor` mit `device_class: window` oder `door` (gemeinsam gezählt, kein eigener Tür-Chip) | „Geschlossen“ / „Offen“ / „1/2 offen“; Warnfarbe (bzw. `window_color`), sobald mindestens eines offen ist, geschlossen immer neutral | Detail/Auswahl |
 | Licht | Kachel | `light.*` | Status „An“ / „Aus“ / „2/3 an“; farbig, sobald mindestens ein Licht an ist | siehe „Tipp-Verhalten Licht/Rollladen“ |
 | Thermostat | Kachel | `climate.*` | Heizkörper-Icon (fest), Status = Solltemperatur; Orange, sobald mindestens ein Thermostat aktiv heizt (`hvac_action: heating`); der reine `hvac_mode` spielt keine Rolle | Detail/Auswahl |
 | Rollladen | Kachel | `cover.*` | Status „Offen“ / „Geschlossen“ / „1/3 offen“; Blau, sobald mindestens einer nicht ganz geschlossen ist | siehe „Tipp-Verhalten Licht/Rollladen“ |
-| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Kachelfläche **immer** farbig: alle OK → `plant_background_color` (Standard: Grün des Themes), bei Zustand `problem` → `plant_problem_color` (Standard: Fehlerfarbe des Themes) | eine Pflanze → Detaildialog des Bodenfeuchte-Sensors, mehrere → Liste mit Bodenfeuchte in % |
+| Pflanzen | Kachel | `plant.*` | Status „OK“ / „Problem“ / „1/2 Problem“; Kachelfläche **immer** farbig: alle OK → `plant_background_color` (Standard: Grün des Themes), bei Zustand `problem` → `plant_problem_color` (Standard: Fehlerfarbe des Themes) | immer Liste mit Bodenfeuchte in %, auch bei nur einer Pflanze |
 | Weitere Entitäten | Kachel | nur `extra_button_entities` | frei wählbares Icon und Name, keine Statuszeile | immer Liste |
 | Szenen | Szenen-Zeile | `scene.*` | kleine Schaltflächen; nur bei `unavailable` bzw. fehlender Entität deaktiviert (nicht bei `unknown`) | aktiviert die Szene (`scene.turn_on`) |
 
@@ -69,11 +69,17 @@ abgedunkelt.
 - **Licht und Rollladen** (schaltbare Gruppen): Ein Tipp auf die Zeile
   schaltet die einzelne Entität um (Hinweis „Antippen schaltet einzeln.“).
   Darunter stehen Sammel-Buttons: „Alle an“ / „Alles aus“ bzw. „Alle auf“ /
-  „Alle zu“.
-- **Alle anderen Gruppen** (Temperatur, Luftfeuchtigkeit, Leistung, Fenster,
-  Thermostat, Pflanzen, Weitere): Ein Tipp auf die Zeile öffnet den
+  „Alle zu“. Ein Sammel-Button schließt die Liste sofort nach dem Schalten;
+  ein Tipp auf eine einzelne Zeile lässt sie geöffnet.
+- **Prozentwerte (nur in der Liste, nicht auf den Kacheln):** Eingeschaltete
+  Lampen zeigen ihre Helligkeit (z. B. „60 %“), ausgeschaltete „Aus“, Lampen
+  ohne Helligkeitswert „An“. Rollläden zeigen ihre Öffnung (0 % =
+  geschlossen, 100 % = ganz offen), ohne Positionsangabe den Status.
+- **Alle anderen Gruppen** (Temperatur, Luftfeuchtigkeit, Leistung, Fenster
+  und Türen, Thermostat, Pflanzen, Weitere): Ein Tipp auf die Zeile öffnet den
   Detaildialog.
-- **Pflanzen:** Die Zeile zeigt den aktuellen Wert des zugehörigen
+- **Pflanzen:** Ein Tipp auf die Kachel öffnet immer die Liste, auch bei
+  genau einer Pflanze. Die Zeile zeigt den aktuellen Wert des zugehörigen
   Bodenfeuchte-Sensors (`sensor.*_soil_moisture`) in Prozent; ist er nicht
   verfügbar, „OK“ bzw. „Problem“. Zeilentipp und ⓘ öffnen den Detaildialog
   dieses Sensors, nicht den der `plant.*`-Entität. Die Kachel selbst zeigt weiterhin „OK“ / „Problem“.
@@ -164,7 +170,7 @@ Theme-Farben. Temperatur, Luftfeuchtigkeit, Leistung und Szenen haben
 keinen Farbwähler.
 
 - `window_color` gilt nur für den Zustand „offen“; geschlossen bleibt der
-  Fenster-Chip neutral.
+  Chip „Fenster und Türen“ neutral.
 - Die Pflanzen-Kachel hat als einzige Kachel **immer** eine farbige Fläche:
   `plant_background_color`, solange alle Pflanzen OK sind (Standard:
   Theme-Variable `--success-color`, ersatzweise `--green-color`), und
@@ -267,7 +273,7 @@ lovelace:
 ```
 
 Nach einem Update die URL mit einem Versionsparameter versehen
-(`/local/advanced-room-card.js?v=1.8.0`), damit der Browser-Cache die neue
+(`/local/advanced-room-card.js?v=1.9.0`), damit der Browser-Cache die neue
 Datei lädt.
 
 Voraussetzung: Home Assistant **2024.4** oder neuer (Labels).
@@ -284,7 +290,7 @@ oder per card-mod überschreiben:
 |---|---|
 | `--advanced-room-card-light-color` | Licht an |
 | `--advanced-room-card-heating-color` | Thermostat heizt |
-| `--advanced-room-card-window-open-color` | Fenster offen |
+| `--advanced-room-card-window-open-color` | Fenster oder Tür offen |
 | `--advanced-room-card-cover-open-color` | Rollladen offen |
 | `--advanced-room-card-plant-problem-color` | Pflanze mit Problem (Symbol) |
 | `--advanced-room-card-plant-background` | Pflanzen in Ordnung (Kachelfläche, Standard: `--success-color`) |
@@ -327,7 +333,7 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   Chip „–“. Diagnose-Sensoren (`entity_category`) zählen wie alle
   automatischen Entitäten nicht mit.
 - **Statuszeilen mit Zählern:** Bei mehreren Entitäten und mindestens einer
-  aktiven zeigen Licht, Rollladen, Pflanzen und der Fenster-Chip „x/y an“
+  aktiven zeigen Licht, Rollladen, Pflanzen und der Fenster-/Tür-Chip „x/y an“
   bzw. „x/y offen“ / „x/y Problem“, sonst „Aus“, „Geschlossen“ bzw. „OK“.
 - **Eigene Farben:** `light_color` und `cover_color` ersetzen die Farbe des
   aktiven Zustands (Licht an, Rollladen offen); im inaktiven Zustand bleibt
@@ -341,8 +347,15 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
 - **Manuelle Entitäten anderer Domains:** Schalter u. ä. in
   `light_entities` werden über `homeassistant.turn_on/turn_off` geschaltet,
   Skripte in `scene_entities` über `homeassistant.turn_on`. Der
-  Rollladen-Toggle schaltet nur `cover.*`-Entitäten. Fenster gelten bei
+  Rollladen-Toggle schaltet nur `cover.*`-Entitäten. Fenster und Türen gelten bei
   Zustand `on` (bzw. `open`) als offen.
+- **Fenster und Türen:** Es zählt der wirksame Gerätetyp aus dem
+  Zustandsattribut `device_class`, also auch ein in Home Assistant über
+  „Anzeigen als“ geänderter. Andere Typen (z. B. `opening`, `garage_door`)
+  werden nicht automatisch erkannt, lassen sich aber über `window_entities`
+  hinzufügen.
+- **Helligkeit in Prozent:** `brightness` / 255, kaufmännisch gerundet; eine
+  eingeschaltete Lampe mit `brightness: 1` zeigt daher „0 %“.
 - **Weitere Entitäten:** Entitäten ohne Zustand werden aus der Liste
   entfernt; bleibt keine übrig, erscheint der Button nicht. Die Liste
   behält die konfigurierte Reihenfolge.
@@ -390,7 +403,8 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   (`light.turn_on/turn_off`, für gemischte manuelle Listen
   `homeassistant.turn_on/turn_off`); „Alle auf“ / „Alle zu“ nutzen
   `cover.open_cover` / `cover.close_cover` für alle Rollläden mit passender
-  Fähigkeit.
+  Fähigkeit. Danach schließt sich die Liste immer, auch wenn mangels
+  verfügbarer Entität kein Dienst aufgerufen wurde.
 - **Einklappen der Karte** (collapsible) ist bewusst nicht umgesetzt.
 - **Pflanze → Bodenfeuchte-Sensor:** Aufgelöst über das Gerät der
   `plant.*`-Entität (Entitätsregistrierung, `device_id`): Unter den
@@ -398,7 +412,7 @@ Wo SPEC.md keine eindeutige Vorgabe macht, gilt:
   moisture`. Nur wenn das Gerät keine oder mehrere solche hat, entscheidet
   innerhalb dieses Geräts die Entity-ID (`…_soil_moisture`, dann
   `…moisture…`). Hat die Pflanze kein Gerät oder keinen solchen Sensor,
-  öffnet der Tipp ersatzweise den Detaildialog der `plant.*`-Entität, und
+  öffnen Zeilentipp und ⓘ ersatzweise den Detaildialog der `plant.*`-Entität, und
   die Liste zeigt „OK“/„Problem“. Das gilt auch für `plant_entities`.
 - **Thermostat-Zeilen** in der Liste sind wie die Kachel hervorgehoben,
   solange das jeweilige Thermostat aktiv heizt (`hvac_action: heating`).

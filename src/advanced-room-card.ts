@@ -23,6 +23,7 @@ import {
   sumPower,
   type RoomEntities,
   plantMoistureSensor,
+  toNumber,
 } from "./data";
 import { Gesture } from "./gesture";
 import { languageOf, localize, type StringKey } from "./localize";
@@ -36,7 +37,7 @@ import type {
 } from "./types";
 import "./editor";
 
-const CARD_VERSION = "1.8.0";
+const CARD_VERSION = "1.9.0";
 const CARD_TYPE = "advanced-room-card";
 const TAP_MODES: TapMode[] = ["toggle", "list"];
 const DEFAULT_EXTRA_ICON = "mdi:dots-horizontal";
@@ -394,7 +395,7 @@ export class AdvancedRoomCard extends LitElement {
   }
 
   /**
-   * Entity whose more-info dialog belongs to a list entry / single tap:
+   * Entity whose more-info dialog belongs to a list entry:
    * for plants the soil-moisture sensor (SPEC.md "Pflanzen"), falling back
    * to the plant entity itself if no sensor can be resolved.
    */
@@ -409,12 +410,15 @@ export class AdvancedRoomCard extends LitElement {
     this._list = { group, title };
   }
 
-  /** General tap principle: one entity → more-info, several → in-card list. */
+  /**
+   * General tap principle: one entity → more-info, several → in-card list.
+   * Not used for plants, whose tile always opens the list.
+   */
   private _detailOrList(group: ListGroup, titleKey: StringKey): void {
     const ids = this._room()[group];
     if (!ids.length) return;
     if (ids.length === 1) {
-      this._moreInfo(this._detailTarget(group, ids[0]));
+      this._moreInfo(ids[0]);
       return;
     }
     this._openList(group, localize(this.hass, titleKey));
@@ -674,7 +678,7 @@ export class AdvancedRoomCard extends LitElement {
       });
     }
 
-    // Windows – overall status only.
+    // Windows and doors – overall status only.
     if (this._shown("show_window") && room.windows.length) {
       const openCount = room.windows.filter((id) => anyWindowOpen(hass, [id])).length;
       const open = openCount > 0;
@@ -816,6 +820,8 @@ export class AdvancedRoomCard extends LitElement {
       const problemCount = room.plants.filter((id) => anyPlantProblem(hass, [id])).length;
       const problem = problemCount > 0;
       const custom = this._color("plant_color");
+      // Always the list, even for a single plant (SPEC.md "Pflanzen").
+      const openList = () => this._openList("plants", t("plant"));
       items.push({
         key: "plant",
         kind: "tile",
@@ -839,8 +845,8 @@ export class AdvancedRoomCard extends LitElement {
           "count_problem",
         ),
         holdEnabled: false,
-        onTap: () => this._detailOrList("plants", "plant"),
-        onHold: () => this._detailOrList("plants", "plant"),
+        onTap: openList,
+        onHold: openList,
       });
     }
 
@@ -1022,6 +1028,17 @@ export class AdvancedRoomCard extends LitElement {
         return `${this._formatNumber(target.low, 1)}–${this._formatNumber(target.high, 1)} ${unit}`;
       }
     }
+    // Percentages only here in the list, not on the tiles. Without a usable
+    // value (light off, on/off lamp, cover without position, unavailable)
+    // the normal state text below is shown.
+    if (group === "lights" && stateObj.state === "on") {
+      const brightness = toNumber(stateObj.attributes.brightness);
+      if (brightness !== undefined) return `${this._formatNumber((brightness / 255) * 100, 0)} %`;
+    }
+    if (group === "covers" && isAvailable(stateObj)) {
+      const position = toNumber(stateObj.attributes.current_position);
+      if (position !== undefined) return `${this._formatNumber(position, 0)} %`;
+    }
     const unit = stateObj.attributes.unit_of_measurement;
     return (
       hass.formatEntityState?.(stateObj) ??
@@ -1074,6 +1091,16 @@ export class AdvancedRoomCard extends LitElement {
     const switchable = SWITCHABLE.has(group);
     const t = (key: StringKey) => localize(hass, key);
     const color = this._rowColor(group);
+    // Group buttons: run the action, then always close the list. Closing
+    // happens only here because the tile taps share _setLights / _setCovers.
+    const lightsAndClose = (on: boolean) => () => {
+      this._setLights(on);
+      this._closeList();
+    };
+    const coversAndClose = (open: boolean) => () => {
+      this._setCovers(open);
+      this._closeList();
+    };
 
     return html`
       <div class="overlay" @click=${this._onBackdropClick} @keydown=${this._onOverlayKeydown}>
@@ -1118,12 +1145,12 @@ export class AdvancedRoomCard extends LitElement {
                 <div class="panel-actions">
                   ${group === "lights"
                     ? html`
-                        <button class="panel-action" @click=${() => this._setLights(true)}>${t("all_on")}</button>
-                        <button class="panel-action" @click=${() => this._setLights(false)}>${t("all_off")}</button>
+                        <button class="panel-action" @click=${lightsAndClose(true)}>${t("all_on")}</button>
+                        <button class="panel-action" @click=${lightsAndClose(false)}>${t("all_off")}</button>
                       `
                     : html`
-                        <button class="panel-action" @click=${() => this._setCovers(true)}>${t("all_open")}</button>
-                        <button class="panel-action" @click=${() => this._setCovers(false)}>${t("all_close")}</button>
+                        <button class="panel-action" @click=${coversAndClose(true)}>${t("all_open")}</button>
+                        <button class="panel-action" @click=${coversAndClose(false)}>${t("all_close")}</button>
                       `}
                 </div>
               `
@@ -1232,7 +1259,7 @@ if (!window.customCards.some((c) => c.type === CARD_TYPE)) {
     type: CARD_TYPE,
     name: "Advanced Room Card",
     description:
-      "Room tile that fills itself from an area: temperature, humidity, power, windows, light, thermostat, covers, plants and scenes.",
+      "Room tile that fills itself from an area: temperature, humidity, power, windows and doors, light, thermostat, covers, plants and scenes.",
     preview: true,
     documentationURL: "https://github.com/gbasedow/advanced-room-card",
   });
