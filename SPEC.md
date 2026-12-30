@@ -61,7 +61,7 @@ Ermittlung aus dem Bereich (inkl. Label-Filter).
 | `temperature_entities` | Temperatur (sonst `area.temperature_entity_id`) |
 | `humidity_entities` | Luftfeuchtigkeit (sonst `area.humidity_entity_id`) |
 | `power_entities` | Leistung (sonst automatische Summe, siehe Abschnitt „Leistung“) |
-| `window_entities` | Fenster (`binary_sensor`, `device_class: window`) |
+| `window_entities` | Fenster und Türen (`binary_sensor`, `device_class: window` oder `door`) |
 | `cover_entities` | Rollladen (`cover.*`) |
 | `scene_entities` | Szenen (`scene.*`) |
 | `plant_entities` | Pflanzen (`plant.*`) |
@@ -247,7 +247,8 @@ eingeblendet wird:
 - **Eine Zeile pro Entität:** Icon, Name, aktueller Zustand/Wert (z. B.
   „20°“ bei Thermostaten, Wattzahl bei Leistungssensoren, aktuelle
   Bodenfeuchtigkeit in Prozent bei Pflanzen statt nur „OK“/„Problem“ –
-  siehe Abschnitt „Pflanzen“), sowie ein eigener **Info-Button** (ⓘ) am
+  siehe Abschnitt „Pflanzen“; **Helligkeit in Prozent bei Lampen** und
+  **Öffnung in Prozent bei Rollläden**, siehe unten), sowie ein eigener **Info-Button** (ⓘ) am
   Zeilenende, der den normalen Home-Assistant-Detaildialog (more-info)
   dieser einzelnen Entität öffnet (bei Pflanzen abweichend: der zugehörigen
   Bodenfeuchte-Sensor-Entität – siehe Abschnitt „Pflanzen“).
@@ -259,10 +260,24 @@ eingeblendet wird:
     „Weitere Entitäten“) öffnet Tippen auf die Zeile ebenfalls direkt den
     Detaildialog (wie der Info-Button) – kein Umschalten, da es keine
     sinnvolle Toggle-Aktion gibt.
+- **Prozentanzeige in den Zeilen (nur im Overlay, nicht auf den Kacheln):**
+  - Lampen: statt „An“ die Helligkeit in Prozent (Attribut `brightness`,
+    0–255, umgerechnet auf 0–100 % und gerundet). Ist die Lampe aus, steht
+    weiterhin „Aus“, **nicht** „0 %“. Lampen ohne Helligkeitsregelung (nur
+    an/aus) zeigen weiterhin „An“.
+  - Rollläden: statt „Offen“/„Geschlossen“ die Öffnung in Prozent (Attribut
+    `current_position`; 0 % = geschlossen, 100 % = ganz offen, wie Home
+    Assistant sie liefert). Rollläden ohne Positionsangabe zeigen weiterhin
+    den Status.
 - **Sammel-Buttons unten im Panel**, nur bei schaltbaren Gruppen: „Alle an“
   / „Alles aus“ bei Licht; „Alle auf“ / „Alle zu“ bei Rollladen – schalten
   alle Entitäten der Liste gemeinsam (dieselbe Aktion wie der Toggle-Tipp
   auf die Kachel selbst bei genau einer Entität).
+  **Das Overlay schließt sich sofort**, nachdem ein Sammel-Button getippt
+  wurde (Dienstaufruf ausführen, dann Overlay schließen). Das gilt auch,
+  wenn kein Dienst aufgerufen wird, weil keine Entität verfügbar ist. Ein
+  Tippen auf eine einzelne Zeile (Einzel-Toggle) schließt das Overlay
+  **nicht**.
 
 Dieses Overlay-Verhalten gilt für jede Gruppe, die laut den folgenden
 Abschnitten „eine Auswahlliste öffnet“ – es ersetzt dort überall das
@@ -391,7 +406,14 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
 - Entitäten: automatisch ermittelt (Bereich + Label-Filter) oder, falls
   gesetzt, aus `climate_entities`.
 
-### Fenster (`binary_sensor` mit `device_class: window`) – Chip
+### Fenster und Türen (`binary_sensor` mit `device_class: window` oder `door`) – Chip
+- Der Chip berücksichtigt Sensoren vom Typ **Fenster** (`window`) **und** vom
+  Typ **Tür** (`door`) gemeinsam. Es gibt keinen eigenen Tür-Chip: „offen“
+  zählt für beide Typen zusammen. Maßgeblich ist der tatsächlich wirksame
+  Gerätetyp der Entität (auch ein in Home Assistant per „Anzeigen als“
+  überschriebener Typ). Beschriftungen, Tooltips und Listentitel, die bisher
+  nur „Fenster“ nennen, werden so angepasst, dass sie auch Türen abdecken
+  (z. B. „Fenster und Türen“).
 - Nur **Gesamtstatus**, kein Öffnungsgrad: „alle geschlossen“ oder „mindestens
   eines offen“.
 - Farbe: auffällig (orange/rot), sobald mindestens eines offen ist – bzw.
@@ -492,10 +514,9 @@ Wert** jeder Entität an (siehe Abschnitt „Leistung“).
   Betroffen ist **nur die Pflanzen-Kachel selbst**, nicht die gesamte
   Karte.
 - **Tipp-Verhalten (abweichend vom sonstigen allgemeinen Tap-Prinzip):**
-  Bei **genau einer** Pflanze öffnet der Tipp nicht den Detaildialog der
-  `plant.*`-Entität, sondern direkt den **Detaildialog der zugehörigen
-  Bodenfeuchte-Sensor-Entität** (`sensor.*_soil_moisture`). Bei **mehreren**
-  Pflanzen öffnet der Tipp die In-Card-Auswahlliste.
+  Ein Tipp auf die Pflanzen-Kachel öffnet **immer** die In-Card-Auswahlliste,
+  unabhängig von der Anzahl der Pflanzen – auch bei **genau einer** Pflanze.
+  Die Kachel selbst zeigt keinen Prozentwert.
 - In der Auswahlliste (siehe „Auswahllisten (In-Card-Overlay)“) zeigt jede
   Zeile statt eines reinen „OK“/„Problem“-Texts die **aktuelle
   Bodenfeuchtigkeit** der Pflanze in Prozent (aktueller Wert der
