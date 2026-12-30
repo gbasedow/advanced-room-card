@@ -159,7 +159,7 @@ export function groupAreaEntities(
         if (isPowerSensor(stateObj)) groups.power.push(entityId);
         break;
       case "binary_sensor":
-        if (stateObj.attributes.device_class === "window") groups.windows.push(entityId);
+        if (isWindowOrDoor(stateObj)) groups.windows.push(entityId);
         break;
       case "cover":
         groups.covers.push(entityId);
@@ -220,6 +220,14 @@ export function resolveRoom(
   };
 }
 
+/**
+ * Window / door sensor (SPEC.md "Fenster und Türen"): both types share the
+ * `windows` group. The state attribute holds the effective device class,
+ * i.e. including an override made via "Show as" in Home Assistant.
+ */
+const isWindowOrDoor = (stateObj: HassEntity): boolean =>
+  stateObj.attributes.device_class === "window" || stateObj.attributes.device_class === "door";
+
 /** Power units and their factor to watt. */
 const POWER_UNITS: Record<string, number> = { mW: 0.001, W: 1, kW: 1000, MW: 1_000_000 };
 
@@ -265,7 +273,7 @@ export const heatingSensorAllows = (hass: HomeAssistant, heatingSensor?: string)
   return hass.states[id]?.state === "on";
 };
 
-const toNumber = (value: unknown): number | undefined => {
+export const toNumber = (value: unknown): number | undefined => {
   if (value === null || value === undefined || value === "") return undefined;
   const num = typeof value === "number" ? value : Number(value);
   return Number.isFinite(num) ? num : undefined;
@@ -352,7 +360,7 @@ export const anyClimateHeating = (hass: HomeAssistant, ids: string[]): boolean =
 export const anyLightOn = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => hass.states[id]?.state === "on");
 
-/** Window sensors are open when "on" (a manually added cover: "open"). */
+/** Window / door sensors are open when "on" (a manually added cover: "open"). */
 export const anyWindowOpen = (hass: HomeAssistant, ids: string[]): boolean =>
   ids.some((id) => {
     const state = hass.states[id]?.state;
